@@ -10,6 +10,7 @@ import Testing
         # comment
         hotkey opt+space
         max-results 5
+        show-recent off
         default-currency jpy
         currency off
         currency-refresh 12
@@ -18,6 +19,7 @@ import Testing
     #expect(warnings.isEmpty)
     #expect(settings.hotKey == HotKey(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey)))
     #expect(settings.maxResults == 5)
+    #expect(!settings.showRecent)
     #expect(settings.defaultCurrency == "JPY")
     #expect(!settings.currencyFetch)
     #expect(settings.currencyRefreshHours == 12)

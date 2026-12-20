@@ -12,6 +12,8 @@ final class AppProvider: AnswerProvider {
     private let index: OSAllocatedUnfairLock<[AppEntry]>
     private let directories: [URL]
     private let extraApps: [URL]
+    private let usage: UsageStore?
+    private let showRecent: Bool
     private let maxResults: Int
     private let openApp: @MainActor @Sendable (URL) -> Void
 
@@ -76,9 +78,13 @@ final class AppProvider: AnswerProvider {
     /// A fixed list of apps, which `rescan` leaves alone.
     init(
         apps: [AppEntry],
+        usage: UsageStore? = nil,
+        showRecent: Bool = true,
         maxResults: Int = 8,
         openApp: @escaping @MainActor @Sendable (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
+        self.usage = usage
+        self.showRecent = showRecent
         self.index = OSAllocatedUnfairLock(initialState: apps)
         self.directories = []
         self.extraApps = []
@@ -89,10 +95,14 @@ final class AppProvider: AnswerProvider {
     init(
         directories: [URL] = AppProvider.defaultDirectories,
         extraApps: [URL] = AppProvider.defaultExtraApps,
+        usage: UsageStore? = nil,
+        showRecent: Bool = true,
         maxResults: Int = 8,
         openApp: @escaping @MainActor @Sendable (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
         let apps = Self.scan(directories: directories, extraApps: extraApps)
+        self.usage = usage
+        self.showRecent = showRecent
         self.index = OSAllocatedUnfairLock(initialState: apps)
         self.directories = directories
         self.extraApps = extraApps
@@ -111,29 +121,54 @@ final class AppProvider: AnswerProvider {
 
     func answer(for query: String) -> [SearchResult]? {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-
         let apps = index.withLock { $0 }
-        let matches = apps.compactMap { app -> (app: AppEntry, score: Int)? in
-            FuzzyMatcher.score(query: trimmed, candidate: app.name).map { (app, $0) }
-        }
-        guard !matches.isEmpty else { return nil }
+        let history = usage?.all ?? [:]
+        let found = trimmed.isEmpty ? recent(apps, history) : matches(trimmed, apps, history)
+        return found.isEmpty ? nil : found.prefix(maxResults).map(result)
+    }
 
-        let openApp = self.openApp
-        return matches.sorted { lhs, rhs in
+    /// Apps opened through Pobu, newest first.
+    private func recent(_ apps: [AppEntry], _ history: [String: UsageStore.Usage]) -> [AppEntry] {
+        guard showRecent else { return [] }
+        return apps.compactMap { app in history[app.url.path].map { (app, $0.lastUsed) } }
+            .sorted { $0.1 > $1.1 }
+            .map(\.0)
+    }
+
+    private func matches(
+        _ query: String,
+        _ apps: [AppEntry],
+        _ history: [String: UsageStore.Usage]
+    ) -> [AppEntry] {
+        let scored = apps.compactMap { app -> (app: AppEntry, score: Int, lastUsed: Date)? in
+            guard let score = FuzzyMatcher.score(query: query, candidate: app.name) else {
+                return nil
+            }
+            // The boost stays below any name bonus, so a clearly better name still wins.
+            let used = history[app.url.path]
+            return (app, score + min(used?.count ?? 0, 10), used?.lastUsed ?? .distantPast)
+        }
+        return scored.sorted { lhs, rhs in
             if lhs.score != rhs.score { return lhs.score > rhs.score }
+            if lhs.lastUsed != rhs.lastUsed { return lhs.lastUsed > rhs.lastUsed }
             let order = lhs.app.name.localizedCaseInsensitiveCompare(rhs.app.name)
             if order != .orderedSame { return order == .orderedAscending }
             return lhs.app.url.path < rhs.app.url.path
         }
-        .prefix(maxResults)
-        .map { match in
-            SearchResult(
-                id: match.app.url.path,
-                title: match.app.name,
-                icon: .file(match.app.url),
-                action: { openApp(match.app.url) }
-            )
-        }
+        .map(\.app)
+    }
+
+    private func result(_ app: AppEntry) -> SearchResult {
+        let openApp = self.openApp
+        let usage = self.usage
+        return SearchResult(
+            id: app.url.path,
+            title: app.name,
+            icon: .file(app.url),
+            action: {
+                usage?.record(app.url.path)
+                openApp(app.url)
+            }
+        )
     }
 }

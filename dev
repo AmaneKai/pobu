@@ -54,6 +54,8 @@ case "$cmd" in
       exit 1
     fi
     launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+    # A development copy holds the single-instance lock, so the installed one would exit.
+    pkill -f '\.build/[^ ]*/pobu( |$)' 2>/dev/null && sleep 1
     mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
     rm -rf "$app_dest"
     cp -R .build/Pobu.app "$app_dest"

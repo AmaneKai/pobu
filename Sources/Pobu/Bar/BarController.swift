@@ -17,7 +17,7 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     var isVisible: Bool { panel.isVisible }
 
     convenience init(settings: Settings) {
-        let apps = AppProvider()
+        let apps = AppProvider(usage: UsageStore(), showRecent: settings.showRecent)
         self.init(
             providers: [
                 MathProvider(), UnitProvider(), TimeProvider(),
@@ -91,6 +91,7 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     func show() {
+        updateQuery(searchField.stringValue)
         positionPanel()
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(searchField)

@@ -5,6 +5,7 @@ import Foundation
 struct Settings: Equatable, Sendable {
     var hotKey = HotKey.defaultToggle
     var maxResults = 8
+    var showRecent = true
     /// Target for a bare amount. `nil` means the Mac's currency.
     var defaultCurrency: String?
     var currencyFetch = true
@@ -43,7 +44,7 @@ struct Settings: Equatable, Sendable {
 
     /// Returns what is wrong, or `nil` if the setting was applied.
     private mutating func apply(_ name: String, _ values: [String]) -> String? {
-        if ["alias", "quicklink", "show-recent"].contains(name) {
+        if ["alias", "quicklink"].contains(name) {
             return "\(name) is not supported yet"
         }
         guard values.count == 1 else { return "\(name) takes one value" }
@@ -60,6 +61,9 @@ struct Settings: Equatable, Sendable {
                 return "max-results must be 1 to 8"
             }
             maxResults = count
+        case "show-recent":
+            guard value == "on" || value == "off" else { return "show-recent must be on or off" }
+            showRecent = value == "on"
         case "default-currency":
             let code = value.uppercased()
             guard Locale.commonISOCurrencyCodes.contains(code) else {
