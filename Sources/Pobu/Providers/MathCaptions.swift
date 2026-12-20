@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The short labels shown under a calculation.
 enum MathCaptions {
@@ -6,6 +7,13 @@ enum MathCaptions {
         "+": "Sum", "-": "Difference", "*": "Product", "×": "Product", "x": "Product",
         "/": "Quotient", "^": "Power", "%": "Remainder",
     ]
+
+    private static let spellOutFormatter: OSAllocatedUnfairLock<NumberFormatter> = {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .spellOut
+        formatter.locale = Locale(identifier: "en_US")
+        return OSAllocatedUnfairLock(initialState: formatter)
+    }()
 
     /// Names the operation if the input uses only one kind, ignoring signs such as `-5`.
     static func operation(_ input: String) -> String {
@@ -24,9 +32,8 @@ enum MathCaptions {
     /// Spells out whole numbers below a billion, such as "Twenty-Seven".
     static func words(_ value: Double) -> String? {
         guard value == value.rounded(), abs(value) < 1e9 else { return nil }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .spellOut
-        formatter.locale = Locale(identifier: "en_US")
-        return formatter.string(from: NSNumber(value: value))?.capitalized
+        return spellOutFormatter.withLock {
+            $0.string(from: NSNumber(value: value))?.capitalized
+        }
     }
 }

@@ -13,7 +13,7 @@ final class AppProvider: AnswerProvider {
     private let directories: [URL]
     private let extraApps: [URL]
     private let usage: UsageStore?
-    private let showRecent: Bool
+    private let showRecent: OSAllocatedUnfairLock<Bool>
     private let maxResults: Int
     private let openApp: @MainActor @Sendable (URL) -> Void
 
@@ -31,6 +31,28 @@ final class AppProvider: AnswerProvider {
         [URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app", isDirectory: true)]
     }
 
+    private static func isApp(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "app"
+    }
+
+    private static func contents(of directory: URL) -> [URL] {
+        // macOS flags some apps as hidden (Safari), so only dot files are skipped.
+        let items =
+            (try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        return items.filter { !$0.lastPathComponent.hasPrefix(".") }
+    }
+
+    /// The apps in a folder and in its subfolders, one level down.
+    private static func appBundles(in directory: URL) -> [URL] {
+        contents(of: directory).flatMap { item -> [URL] in
+            if isApp(item) { return [item] }
+            let values = try? item.resourceValues(forKeys: [.isDirectoryKey])
+            guard values?.isDirectory == true else { return [] }
+            return contents(of: item).filter(isApp)
+        }
+    }
+
     /// Finds `.app` bundles in each directory and one level of subfolders, plus `extraApps`.
     static func scan(
         directories: [URL] = defaultDirectories,
@@ -38,39 +60,12 @@ final class AppProvider: AnswerProvider {
     ) -> [AppEntry] {
         var seen = Set<String>()
         var found: [AppEntry] = []
+        let extra = extraApps.filter { FileManager.default.fileExists(atPath: $0.path) }
 
-        func add(_ url: URL) {
+        for url in directories.flatMap(appBundles) + extra {
             let key = url.resolvingSymlinksInPath().standardizedFileURL.path
-            guard seen.insert(key).inserted else { return }
+            guard seen.insert(key).inserted else { continue }
             found.append(AppEntry(name: url.deletingPathExtension().lastPathComponent, url: url))
-        }
-
-        func contents(of directory: URL) -> [URL] {
-            // macOS flags some apps as hidden (Safari), so only dot files are skipped.
-            let items =
-                (try? FileManager.default.contentsOfDirectory(
-                    at: directory,
-                    includingPropertiesForKeys: [.isDirectoryKey]
-                )) ?? []
-            return items.filter { !$0.lastPathComponent.hasPrefix(".") }
-        }
-
-        for directory in directories {
-            for item in contents(of: directory) {
-                if item.pathExtension.lowercased() == "app" {
-                    add(item)
-                } else if (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory
-                    == true
-                {
-                    for child in contents(of: item) where child.pathExtension.lowercased() == "app"
-                    {
-                        add(child)
-                    }
-                }
-            }
-        }
-        for app in extraApps where FileManager.default.fileExists(atPath: app.path) {
-            add(app)
         }
         return found
     }
@@ -84,7 +79,7 @@ final class AppProvider: AnswerProvider {
         openApp: @escaping @MainActor @Sendable (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
         self.usage = usage
-        self.showRecent = showRecent
+        self.showRecent = OSAllocatedUnfairLock(initialState: showRecent)
         self.index = OSAllocatedUnfairLock(initialState: apps)
         self.directories = []
         self.extraApps = []
@@ -102,12 +97,21 @@ final class AppProvider: AnswerProvider {
     ) {
         let apps = Self.scan(directories: directories, extraApps: extraApps)
         self.usage = usage
-        self.showRecent = showRecent
+        self.showRecent = OSAllocatedUnfairLock(initialState: showRecent)
         self.index = OSAllocatedUnfairLock(initialState: apps)
         self.directories = directories
         self.extraApps = extraApps
         self.maxResults = maxResults
         self.openApp = openApp
+    }
+
+    func setShowRecent(_ value: Bool) {
+        showRecent.withLock { $0 = value }
+    }
+
+    /// Waits until the launches recorded so far are on disk.
+    func saveUsage() {
+        usage?.flush()
     }
 
     /// Reads the folders again, to pick up installed and removed apps.
@@ -129,7 +133,7 @@ final class AppProvider: AnswerProvider {
 
     /// Apps opened through Pobu, newest first.
     private func recent(_ apps: [AppEntry], _ history: [String: UsageStore.Usage]) -> [AppEntry] {
-        guard showRecent else { return [] }
+        guard showRecent.withLock({ $0 }) else { return [] }
         return apps.compactMap { app in history[app.url.path].map { (app, $0.lastUsed) } }
             .sorted { $0.1 > $1.1 }
             .map(\.0)

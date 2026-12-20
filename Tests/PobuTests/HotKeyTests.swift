@@ -15,3 +15,9 @@ import Testing
     #expect(!key.matches(keyCode: kVK_Space, modifiers: cmdKey | optionKey))
     #expect(!key.matches(keyCode: kVK_Return, modifiers: cmdKey))
 }
+
+@Test func configNameRoundTrips() {
+    for name in ["cmd+space", "opt+space", "ctrl+shift+k", "ctrl+opt+shift+cmd+return"] {
+        #expect(HotKey(name)?.configName == name, "\(name)")
+    }
+}

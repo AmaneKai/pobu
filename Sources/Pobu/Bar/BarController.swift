@@ -2,11 +2,12 @@ import AppKit
 
 @MainActor
 final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
-    private let maxResults: Int
-    private let providers: [any AnswerProvider]
+    private var maxResults: Int
+    private var providers: [any AnswerProvider]
+    private var apps: AppProvider?
     private let pasteboard: NSPasteboard
     private var appWatcher: DirectoryWatcher?
-    private let files: (any FileSearching)?
+    private var files: (any FileSearching)?
     private var foundFiles: [SearchResult] = []
     /// Counts queries, so a late reply for an older one is ignored.
     private var queryNumber = 0
@@ -55,7 +56,38 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             maxResults: settings.maxResults,
             files: settings.files ? SpotlightFileSearch() : nil,
             showsFallbacks: true)
+        self.apps = apps
         watch(apps)
+    }
+
+    /// Updates settings in place without rebuilding the panel or dropping the current query.
+    func apply(settings: Settings) {
+        maxResults = settings.maxResults
+        if let apps {
+            apps.setShowRecent(settings.showRecent)
+            providers = [
+                MathProvider(), UnitProvider(), TimeProvider(),
+                CurrencyProvider(defaultTarget: settings.defaultCurrency), apps,
+            ]
+        }
+        if settings.files {
+            if files == nil {
+                files = SpotlightFileSearch()
+            }
+        } else {
+            files?.cancel()
+            files = nil
+            foundFiles = []
+            onlyFiles = false
+        }
+        if panel.isVisible {
+            updateQuery(searchField.stringValue)
+        }
+    }
+
+    /// Called before quitting, so the last launch isn't lost.
+    func saveUsage() {
+        apps?.saveUsage()
     }
 
     /// Rescans when apps are installed or removed.

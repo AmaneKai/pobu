@@ -19,6 +19,7 @@ private func temporaryFile() -> URL {
     let store = UsageStore(fileURL: file)
     store.record("/a")
     store.record("/a")
+    store.flush()
     #expect(UsageStore(fileURL: file).all["/a"]?.count == 2)
 
     try Data("broken".utf8).write(to: file)

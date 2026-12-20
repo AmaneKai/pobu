@@ -1,7 +1,17 @@
 import AppKit
+import os
 
 /// Shows the time somewhere else next to the local time. Enter copies the other place's time.
 struct TimeProvider: AnswerProvider {
+    private static let timeFormatter = OSAllocatedUnfairLock(
+        initialState: {
+            let formatter = DateFormatter()
+            formatter.timeStyle = .short
+            formatter.dateStyle = .none
+            return formatter
+        }())
+    private static let patternFormatter = OSAllocatedUnfairLock(initialState: DateFormatter())
+
     private let now: @Sendable () -> Date
     private let localZone: @Sendable () -> TimeZone
     private let locale: Locale
@@ -59,19 +69,19 @@ struct TimeProvider: AnswerProvider {
 
     /// The short time style follows the Mac's 12 or 24-hour setting.
     private func time(_ date: Date, in zone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.timeZone = zone
-        formatter.timeStyle = .short
-        formatter.dateStyle = .none
-        return formatter.string(from: date)
+        Self.timeFormatter.withLock { formatter in
+            formatter.locale = locale
+            formatter.timeZone = zone
+            return formatter.string(from: date)
+        }
     }
 
     private func format(_ date: Date, _ pattern: String, _ zone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.timeZone = zone
-        formatter.dateFormat = pattern
-        return formatter.string(from: date)
+        Self.patternFormatter.withLock { formatter in
+            formatter.locale = locale
+            formatter.timeZone = zone
+            formatter.dateFormat = pattern
+            return formatter.string(from: date)
+        }
     }
 }

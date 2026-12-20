@@ -18,7 +18,7 @@ struct HotKey: Equatable, Sendable {
 
 @MainActor
 final class HotKeyManager {
-    private static let signature: OSType = 0x504F_4255  // "POBU" wtf is this
+    private static let signature: OSType = 0x504F_4255  // "POBU"
     private static let hotKeyID: UInt32 = 1
 
     private var handlerRef: EventHandlerRef?

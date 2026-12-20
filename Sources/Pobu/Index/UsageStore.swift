@@ -15,6 +15,7 @@ final class UsageStore: Sendable {
 
     private let fileURL: URL
     private let stored: OSAllocatedUnfairLock<[String: Usage]>
+    private let writeQueue = DispatchQueue(label: "pobu.usage.write")
 
     /// A missing or broken file means an empty history.
     init(fileURL: URL = defaultURL) {
@@ -27,12 +28,19 @@ final class UsageStore: Sendable {
     var all: [String: Usage] { stored.withLock { $0 } }
 
     func record(_ path: String, at date: Date = Date()) {
-        let updated = stored.withLock { usage in
+        stored.withLock { usage in
             usage[path] = Usage(count: (usage[path]?.count ?? 0) + 1, lastUsed: date)
-            return usage
         }
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(updated).write(to: fileURL, options: .atomic)
+        writeQueue.async { [fileURL, stored] in
+            let snapshot = stored.withLock { $0 }
+            try? FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? JSONEncoder().encode(snapshot).write(to: fileURL, options: .atomic)
+        }
+    }
+
+    /// Waits for any queued writes to finish.
+    func flush() {
+        writeQueue.sync {}
     }
 }

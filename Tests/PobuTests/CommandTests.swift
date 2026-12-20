@@ -25,6 +25,32 @@ import Testing
     #expect(FileManager.default.fileExists(atPath: folder.path + "/pobu.log.1"))
 }
 
+@Test func dumpTextIncludesHotkey() {
+    var settings = Settings()
+    settings.hotKey = HotKey("opt+space")!
+    let text = Command.dumpText(settings: settings, warnings: ["config line 2: bad"])
+    #expect(text.contains("hotkey: opt+space"))
+    #expect(text.contains("warning: config line 2: bad"))
+}
+
+@MainActor
+@Test func applySettingsPreservesQueryAndUpdatesMaxResults() {
+    _ = NSApplication.shared
+    let apps = (1...6).map {
+        AppEntry(name: "App\($0)", url: URL(fileURLWithPath: "/Applications/App\($0).app"))
+    }
+    let controller = BarController(providers: [AppProvider(apps: apps) { _ in }], maxResults: 6)
+    controller.query = "app"
+    #expect(controller.results.count == 6)
+
+    var updated = Settings()
+    updated.maxResults = 3
+    controller.apply(settings: updated)
+    controller.updateQuery(controller.query)
+    #expect(controller.query == "app")
+    #expect(controller.results.count == 3)
+}
+
 @MainActor
 @Test func tabListsOtherUnitsAndTogglesBack() {
     _ = NSApplication.shared

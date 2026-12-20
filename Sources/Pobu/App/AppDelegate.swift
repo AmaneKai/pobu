@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         hotKeyManager.unregister()
+        bar.saveUsage()
     }
 
     private func perform(_ command: Command) {
@@ -50,8 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Log.write(warning)
         }
         settings = fresh
-        bar.hide()
-        bar = BarController(settings: fresh)
+        bar.apply(settings: fresh)
         start()
         Log.write("config reloaded")
     }

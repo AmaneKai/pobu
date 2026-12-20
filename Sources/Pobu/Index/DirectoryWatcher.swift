@@ -19,8 +19,20 @@ final class DirectoryWatcher: @unchecked Sendable {
     ) {
         handler = Handler(onChange)
         var context = FSEventStreamContext(
-            version: 0, info: Unmanaged.passUnretained(handler).toOpaque(),
-            retain: nil, release: nil, copyDescription: nil)
+            version: 0,
+            info: Unmanaged.passUnretained(handler).toOpaque(),
+            retain: { info in
+                guard let info else { return nil }
+                return UnsafeRawPointer(
+                    Unmanaged.passRetained(
+                        Unmanaged<Handler>.fromOpaque(info).takeUnretainedValue()
+                    ).toOpaque())
+            },
+            release: { info in
+                guard let info else { return }
+                Unmanaged<Handler>.fromOpaque(info).release()
+            },
+            copyDescription: nil)
         let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
             guard let info else { return }
             Unmanaged<Handler>.fromOpaque(info).takeUnretainedValue().onChange()
@@ -39,6 +51,7 @@ final class DirectoryWatcher: @unchecked Sendable {
     deinit {
         if let stream {
             FSEventStreamStop(stream)
+            FSEventStreamSetDispatchQueue(stream, nil)
             FSEventStreamInvalidate(stream)
             FSEventStreamRelease(stream)
         }

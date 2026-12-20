@@ -1,6 +1,6 @@
 import AppKit
 
-/// Draws file icons ahead of time, because the first draw of an icon is too slow to do while typing.
+/// Draws file icons ahead of time, because a first draw is too slow to do while typing.
 @MainActor
 final class IconCache {
     static let shared = IconCache()
@@ -19,13 +19,15 @@ final class IconCache {
         images[url] != nil
     }
 
-    /// Renders the icons off the main thread.
+    /// Renders the icons off the main thread and stores them in one batch.
     @discardableResult
     func warmUp(_ urls: [URL]) -> Task<Void, Never> {
         Task.detached(priority: .userInitiated) {
-            for url in urls {
-                let rendered = Self.render(url)
-                await MainActor.run { _ = self.store(rendered, for: url) }
+            let rendered = urls.map { ($0, Self.render($0)) }
+            await MainActor.run {
+                for (url, image) in rendered {
+                    _ = self.store(image, for: url)
+                }
             }
         }
     }

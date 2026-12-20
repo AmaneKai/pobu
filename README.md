@@ -76,7 +76,7 @@ source requires Swift 6+ and the macOS 26 SDK (Xcode / Command Line Tools via
 ./dev install      # build ~/Applications/Pobu.app, start it now and at login
 ./dev uninstall    # remove the app, its login item and the pobu command
 ./dev run --show   # debug build, with the bar open (quit the installed copy first)
-./dev check        # what CI checks: format, build, tests
+./dev check        # what CI checks: size limits, format, build, tests
 ./dev test         # tests only; extra arguments go to swift test
 ./dev format
 ```
@@ -149,7 +149,7 @@ Errors go to `~/Library/Logs/pobu.log`; at 1 MB it moves to `pobu.log.1`.
 | `Sources/Pobu/System/` | Global hotkey, single-instance lock, logging |
 | `Bundle/` | The app's `Info.plist` and icon |
 | `Tests/PobuTests/` | Unit and bar tests (Swift Testing) |
-| `dev`, `tools/` | `./dev` and the icon builder |
+| `dev`, `tools/` | `./dev`, the size limit checker and the icon builder |
 | `.github/workflows/` | CI on every push and pull request |
 | `docs/` | The spec and logo |
 

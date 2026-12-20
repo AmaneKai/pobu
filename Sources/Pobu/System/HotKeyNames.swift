@@ -31,4 +31,18 @@ extension HotKey {
         guard modifiers & (cmdKey | optionKey | controlKey) != 0 else { return nil }
         self.init(keyCode: UInt32(key), modifiers: UInt32(modifiers))
     }
+
+    /// Formats the hotkey in config syntax, such as `cmd+space`.
+    var configName: String {
+        var parts: [String] = []
+        let bits = Int(modifiers)
+        if bits & controlKey != 0 { parts.append("ctrl") }
+        if bits & optionKey != 0 { parts.append("opt") }
+        if bits & shiftKey != 0 { parts.append("shift") }
+        if bits & cmdKey != 0 { parts.append("cmd") }
+        let key =
+            Self.keyNames.first { $0.value == Int(keyCode) }?.key ?? "key\(keyCode)"
+        parts.append(key)
+        return parts.joined(separator: "+")
+    }
 }

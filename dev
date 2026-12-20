@@ -27,6 +27,7 @@ case "$cmd" in
     swift format --in-place --recursive Sources Tests Package.swift
     ;;
   check)
+    python3 -I tools/standards.py
     swift format lint --strict --recursive Sources Tests Package.swift
     swift build -Xswiftc -warnings-as-errors
     run_tests

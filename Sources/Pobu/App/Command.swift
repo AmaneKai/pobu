@@ -53,8 +53,10 @@ enum Command: String, CaseIterable {
         }
     }
 
-    private static func dumpText() -> String {
-        let (settings, warnings) = Settings.load()
+    static func dumpText(settings: Settings? = nil, warnings: [String]? = nil) -> String {
+        let loaded = settings.map { ($0, warnings ?? []) } ?? Settings.load()
+        let activeSettings = loaded.0
+        let activeWarnings = loaded.1
         let rates =
             RateStore.shared.snapshot.map {
                 "\($0.rates.count) currencies, fetched \($0.fetchedAt.formatted())"
@@ -64,13 +66,14 @@ enum Command: String, CaseIterable {
             "config: \(Settings.fileURL.path)",
             "log: \(Log.fileURL.path)",
             "rates: \(rates)",
-            "max-results: \(settings.maxResults)",
-            "show-recent: \(settings.showRecent ? "on" : "off")",
-            "files: \(settings.files ? "on" : "off")",
-            "default-currency: \(settings.defaultCurrency ?? "the Mac's")",
-            "currency: \(settings.currencyFetch ? "on" : "off")",
-            "currency-refresh: \(settings.currencyRefreshHours)",
+            "hotkey: \(activeSettings.hotKey.configName)",
+            "max-results: \(activeSettings.maxResults)",
+            "show-recent: \(activeSettings.showRecent ? "on" : "off")",
+            "files: \(activeSettings.files ? "on" : "off")",
+            "default-currency: \(activeSettings.defaultCurrency ?? "the Mac's")",
+            "currency: \(activeSettings.currencyFetch ? "on" : "off")",
+            "currency-refresh: \(activeSettings.currencyRefreshHours)",
         ]
-        return (lines + warnings.map { "warning: \($0)" }).joined(separator: "\n")
+        return (lines + activeWarnings.map { "warning: \($0)" }).joined(separator: "\n")
     }
 }

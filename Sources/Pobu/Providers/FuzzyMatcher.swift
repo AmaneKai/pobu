@@ -6,6 +6,7 @@ enum FuzzyMatcher {
     private static let wordStartBonus = 20
     private static let consecutiveBonus = 15
     private static let exactMatchBonus = 10
+    private static let unreachable = Int.min / 4
 
     /// Returns a score if all characters of `query` appear in order in `candidate`
     /// (case-insensitive), or `nil` if they do not match. Higher scores rank better.
@@ -27,63 +28,52 @@ enum FuzzyMatcher {
         guard scanIndex == m else { return nil }
 
         let wordStarts = computeWordStarts(for: originalCandidate)
-        let negInf = Int.min / 4
 
-        // dp[j] = best score matching queryChars[0...i] with queryChars[i] aligned at candidateChars[j].
-        var prev = Array(repeating: negInf, count: n)
-        for j in 0..<n where candidateChars[j] == queryChars[0] {
-            var s = baseMatchScore
-            if j == 0 {
-                s += startOfNameBonus + prefixBonus
-            } else if wordStarts[j] {
-                s += wordStartBonus
-            }
-            prev[j] = s
+        // row[j] = best score with the latest query character aligned at candidateChars[j].
+        var row = firstRow(for: queryChars[0], in: candidateChars, wordStarts: wordStarts)
+        for i in 1..<m {
+            row = nextRow(
+                after: row, for: queryChars[i], at: i, in: candidateChars, wordStarts: wordStarts)
         }
 
-        if m > 1 {
-            for i in 1..<m {
-                var curr = Array(repeating: negInf, count: n)
-                var bestNonConsecutive = negInf
-                for j in i..<n {
-                    // Best previous match strictly before j - 1.
-                    if j >= 2 {
-                        bestNonConsecutive = max(bestNonConsecutive, prev[j - 2])
-                    }
-                    guard candidateChars[j] == queryChars[i] else { continue }
-
-                    var charBonus = baseMatchScore
-                    if wordStarts[j] {
-                        charBonus += wordStartBonus
-                    }
-
-                    // Option 1: consecutive match (prev[j - 1]).
-                    var best = negInf
-                    if prev[j - 1] > negInf {
-                        var consec = prev[j - 1] + charBonus + consecutiveBonus
-                        if j == i {
-                            // Still an unbroken prefix starting at index 0.
-                            consec += prefixBonus
-                        }
-                        best = max(best, consec)
-                    }
-
-                    // Option 2: non-consecutive match (best among 0...(j - 2)).
-                    if bestNonConsecutive > negInf {
-                        best = max(best, bestNonConsecutive + charBonus)
-                    }
-
-                    curr[j] = best
-                }
-                prev = curr
-            }
-        }
-
-        guard let bestScore = prev.max(), bestScore > negInf else {
-            return nil
-        }
-
+        guard let bestScore = row.max(), bestScore > unreachable else { return nil }
         return m == n ? bestScore + exactMatchBonus : bestScore
+    }
+
+    private static func firstRow(
+        for wanted: Character, in candidate: [Character], wordStarts: [Bool]
+    ) -> [Int] {
+        candidate.indices.map { j in
+            guard candidate[j] == wanted else { return unreachable }
+            if j == 0 { return baseMatchScore + startOfNameBonus + prefixBonus }
+            return baseMatchScore + (wordStarts[j] ? wordStartBonus : 0)
+        }
+    }
+
+    /// Scores query character `i` from the row for the character before it.
+    private static func nextRow(
+        after previous: [Int], for wanted: Character, at i: Int, in candidate: [Character],
+        wordStarts: [Bool]
+    ) -> [Int] {
+        var row = Array(repeating: unreachable, count: candidate.count)
+        // Best previous match strictly before j - 1.
+        var bestApart = unreachable
+        for j in i..<candidate.count {
+            if j >= 2 {
+                bestApart = max(bestApart, previous[j - 2])
+            }
+            guard candidate[j] == wanted else { continue }
+
+            let bonus = baseMatchScore + (wordStarts[j] ? wordStartBonus : 0)
+            if previous[j - 1] > unreachable {
+                // `j == i` is still an unbroken prefix starting at index 0.
+                row[j] = previous[j - 1] + bonus + consecutiveBonus + (j == i ? prefixBonus : 0)
+            }
+            if bestApart > unreachable {
+                row[j] = max(row[j], bestApart + bonus)
+            }
+        }
+        return row
     }
 
     private static func computeWordStarts(for characters: [Character]) -> [Bool] {

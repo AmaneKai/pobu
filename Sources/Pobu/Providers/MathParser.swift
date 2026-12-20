@@ -49,6 +49,11 @@ enum MathParser {
         case open, close
     }
 
+    private static let symbols: [Character: Token] = [
+        "+": .plus, "-": .minus, "*": .star, "×": .star, "/": .slash, "%": .percent,
+        "^": .caret, "(": .open, ")": .close,
+    ]
+
     private static func tokenize(_ input: String) -> [Token]? {
         let chars = Array(input)
         var tokens: [Token] = []
@@ -56,63 +61,40 @@ enum MathParser {
 
         while index < chars.count {
             let ch = chars[index]
-            switch ch {
-            case " ", "\t", ",":
+            if ch == " " || ch == "\t" || ch == "," {
                 index += 1
-            case "+":
-                tokens.append(.plus)
+            } else if let symbol = symbols[ch] {
+                tokens.append(symbol)
                 index += 1
-            case "-":
-                tokens.append(.minus)
-                index += 1
-            case "*", "×":
-                tokens.append(.star)
-                index += 1
-            case "/":
-                tokens.append(.slash)
-                index += 1
-            case "%":
-                tokens.append(.percent)
-                index += 1
-            case "^":
-                tokens.append(.caret)
-                index += 1
-            case "(":
-                tokens.append(.open)
-                index += 1
-            case ")":
-                tokens.append(.close)
-                index += 1
-            default:
-                if ch.isASCII && (ch.isNumber || ch == ".") {
-                    var text = ""
-                    while index < chars.count {
-                        let c = chars[index]
-                        if c == "," {
-                            index += 1
-                        } else if c.isASCII && (c.isNumber || c == ".") {
-                            text.append(c)
-                            index += 1
-                        } else {
-                            break
-                        }
-                    }
-                    guard let number = Double(text) else { return nil }
-                    tokens.append(.number(number))
-                } else if ch.isLetter {
-                    var text = ""
-                    while index < chars.count, chars[index].isLetter {
-                        text.append(chars[index])
-                        index += 1
-                    }
-                    let word = text.lowercased()
-                    tokens.append(word == "x" ? .star : .name(word))
-                } else {
-                    return nil
-                }
+            } else if isNumeral(ch) {
+                guard let number = readNumber(chars, &index) else { return nil }
+                tokens.append(.number(number))
+            } else if ch.isLetter {
+                tokens.append(readWord(chars, &index))
+            } else {
+                return nil
             }
         }
         return tokens
+    }
+
+    private static func isNumeral(_ ch: Character) -> Bool {
+        ch.isASCII && (ch.isNumber || ch == ".")
+    }
+
+    /// Reads digits from `index`, skipping the commas in `1,000`.
+    private static func readNumber(_ chars: [Character], _ index: inout Int) -> Double? {
+        let run = chars[index...].prefix { isNumeral($0) || $0 == "," }
+        index += run.count
+        return Double(String(run.filter { $0 != "," }))
+    }
+
+    /// A function or constant name, or `x` meaning multiply.
+    private static func readWord(_ chars: [Character], _ index: inout Int) -> Token {
+        let run = chars[index...].prefix { $0.isLetter }
+        index += run.count
+        let word = String(run).lowercased()
+        return word == "x" ? .star : .name(word)
     }
 
     // MARK: - Parser
