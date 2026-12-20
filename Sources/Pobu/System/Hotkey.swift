@@ -53,11 +53,9 @@ final class HotKeyManager {
         unregister()
 
         if Self.isSystemReserved(hotKey) {
-            fputs(
-                "pobu: warning: hotkey is reserved by macOS (e.g. Spotlight). \n"
-                    + " Disable Spotlight's shortcut in System Settings > Keyboard > "
-                    + "Keyboard Shortcuts > Spotlight.\n",
-                stderr
+            Log.write(
+                "warning: hotkey is reserved by macOS (e.g. Spotlight). Disable Spotlight's "
+                    + "shortcut in System Settings > Keyboard > Keyboard Shortcuts > Spotlight."
             )
         }
 

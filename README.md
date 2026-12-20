@@ -35,11 +35,12 @@ Shortcuts → Spotlight, or choose another `hotkey` below.
 | `⌘1` … `⌘9` | Run that result |
 | `⌘C` | Copy the answer or file path |
 | `⌘Return` | Show the app or file in Finder |
+| `Tab` | Show more conversions of units or money |
 | `Esc` | Hide |
 
 ## Config
 
-Optional, in `~/.config/pobu/config`. Restart Pobu after changing it.
+Optional, in `~/.config/pobu/config`. Run `pobu reload-config` after changing it.
 
 ```
 hotkey cmd+space
@@ -50,6 +51,19 @@ default-currency usd
 currency on
 currency-refresh 24
 ```
+
+## Command line
+
+`./dev install` links `pobu` into `~/.local/bin`.
+
+| Command | Action |
+| :------ | :----- |
+| `pobu toggle`, `show`, `hide` | Control the bar |
+| `pobu quit` | Stop Pobu. `open ~/Applications/Pobu.app` starts it again |
+| `pobu reload-config` | Read the config again |
+| `pobu refresh-rates` | Fetch exchange rates now |
+| `pobu dump` | Print the settings and where files are |
+| `pobu debug-log` | Print the end of `~/Library/Logs/pobu.log` |
 
 ## Privacy
 

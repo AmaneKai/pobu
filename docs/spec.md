@@ -47,31 +47,10 @@ extras and no bloat.
 | Name | Pobu (from "pop" + "bubble") |
 | Command-line name | `pobu` |
 | License | MIT (open source) |
-| Logo | A 16×16 pixel-art bubble. See section 5.1. |
+| Logo | A bubble, in `docs/logo.png`. |
 | Style | Pixel art. Cute. Clear at small sizes. |
 
-### 5.1 Logo palette
-
-The icon is a see-through bubble. Alpha is part of the design.
-
-| Part | Hex | Opacity |
-| :--- | :-- | :------ |
-| Outline | `#0C345C` | 92% |
-| Light rim | `#5AD6E0` | 88% |
-| Mid rim | `#2EACCA` | 78% |
-| Dark rim | `#2086B0` | 67% |
-| Body, dark | `#186296` | 24% to 61% |
-| Body, mid | `#2086B0` | 24% to 61% |
-| Body, light | `#2EACCA` | 24% to 61% |
-| Main glint | `#DEFCFF` | 100% |
-| Second glint | `#8EEEEA` | 92% |
-| Shine | `#FFFFFF` | 100% |
-| Pink pixels | `#FFAAE0` | 100% |
-| Lilac pixels | `#BE9EFF` | 100% |
-| Yellow-green pixel | `#E0FF62` | 100% |
-
-Source file: `Bundle/pobu_16x16_source.png`. Export sizes: 32, 64, 128, 256, 512, 1024.
-Scale with nearest-neighbor only.
+The app icon is the logo on `#121824`. `tools/make-icon.swift` builds `Bundle/Pobu.icns` from it.
 
 ## 6. User experience
 
@@ -92,7 +71,8 @@ Scale with nearest-neighbor only.
 | `↑` / `↓` | Move the selection |
 | `Enter` | Run the selected result |
 | `⌘C` | Copy the selected answer (math, units, time, currency) |
-| `Tab` | Show more conversions for the selected answer |
+| `Tab` | Show more conversions of units or money |
+| `⌘Return` | Show the selected app or file in Finder |
 | `⌘1` … `⌘9` | Run result 1 to 9 |
 | `Esc` | Hide the bar |
 
@@ -155,6 +135,15 @@ if Spotlight still owns `⌘Space`.
 #### Copy
 1. `⌘C` copies the selected answer.
 
+#### Files
+1. Find files and folders by name with Spotlight's index, under the apps.
+2. **Search Files** searches inside files, newest changes first, and lists up to 100.
+3. Hidden files, `~/Library`, apps, caches and `node_modules` are left out.
+4. `files off` in the config turns both off.
+
+#### Fallbacks
+1. Offer **Search Files** and **Define Word** for whatever was typed.
+
 ### 7.2 Later versions
 
 In rough order:
@@ -166,7 +155,7 @@ In rough order:
 5. Window snapping: halves and corners.
 6. Dictionary lookup: `define word`.
 7. System commands: lock, sleep, empty trash, toggle dark mode.
-8. File search with a Quick Look preview.
+8. Quick Look preview for files.
 9. Settings window.
 10. Bubble pop animation.
 
@@ -242,7 +231,7 @@ Planned folder layout. It copies Rifo's style.
 | `Sources/Pobu/Settings/` | Config file: defaults, parsing, checking |
 | `Sources/Pobu/System/` | Global hotkey, logging, crash reports |
 | `Sources/Pobu/Support/` | Small extensions |
-| `Bundle/` | `Info.plist`, icon, the 16×16 source |
+| `Bundle/` | `Info.plist`, icon |
 | `Tests/PobuTests/` | Unit tests |
 | `dev`, `tools/` | The one command for check, test, package, install |
 | `docs/` | This spec and the logo |
@@ -308,8 +297,10 @@ The log names apps and never logs what the user types.
 the command to the running copy.
 
 ```
-pobu toggle | show | hide | reload-config | refresh-rates | dump | debug-log
+pobu toggle | show | hide | quit | reload-config | refresh-rates | dump | debug-log
 ```
+
+`dump` prints the settings and file paths. `debug-log` prints the end of the log.
 
 ## 15. Permissions
 

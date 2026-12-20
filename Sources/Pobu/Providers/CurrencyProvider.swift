@@ -38,12 +38,18 @@ struct CurrencyProvider: AnswerProvider {
         else { return nil }
 
         let converted = parsed.amount / fromRate * toRate
-        // Yen and won are written without decimals.
-        let decimals = ["JPY", "KRW"].contains(target) ? 0 : 2
-        let text = "\(String(format: "%.*f", decimals, converted)) \(target)"
+        let text = Self.amount(converted, target)
         let days = Int(now().timeIntervalSince(snapshot.fetchedAt) / 86_400)
         let age = days >= 2 ? " · \(days) days old" : ""
         let copy = self.copy
+        var listed: Set<String> = [parsed.from, target]
+        let more = [homeCurrency, "USD", "EUR", "GBP", "JPY", "PHP"].compactMap {
+            code -> SearchResult? in
+            guard listed.insert(code).inserted, let rate = snapshot.rates[code] else { return nil }
+            return .conversion(
+                Self.amount(parsed.amount / fromRate * rate, code), name: Self.name(code),
+                symbol: "dollarsign", copy: copy)
+        }
         return [
             SearchResult(
                 id: "currency",
@@ -56,9 +62,16 @@ struct CurrencyProvider: AnswerProvider {
                     inputCaption: Self.name(parsed.from),
                     answerCaption: Self.name(target) + age
                 ),
+                more: more,
                 action: { copy(text) }
             )
         ]
+    }
+
+    /// Yen and won are written without decimals.
+    private static func amount(_ value: Double, _ code: String) -> String {
+        let decimals = ["JPY", "KRW"].contains(code) ? 0 : 2
+        return "\(String(format: "%.*f", decimals, value)) \(code)"
     }
 
     private static func name(_ code: String) -> String {

@@ -34,6 +34,7 @@ struct SearchResult: Sendable {
     static let appsSection = "Results"
     static let filesSection = "Files"
     static let contentsSection = "Inside Files"
+    static let moreSection = "More"
 
     let id: String
     let title: String
@@ -50,6 +51,8 @@ struct SearchResult: Sendable {
     let card: Card?
     /// Choosing this shows matching files in the bar instead of closing it.
     let searchesFiles: Bool
+    /// Other forms of this answer, listed by Tab.
+    let more: [SearchResult]
     let action: @MainActor @Sendable () -> Void
 
     init(
@@ -63,6 +66,7 @@ struct SearchResult: Sendable {
         fileURL: URL? = nil,
         card: Card? = nil,
         searchesFiles: Bool = false,
+        more: [SearchResult] = [],
         action: @escaping @MainActor @Sendable () -> Void
     ) {
         self.id = id
@@ -75,7 +79,26 @@ struct SearchResult: Sendable {
         self.copyText = copyText
         self.card = card
         self.searchesFiles = searchesFiles
+        self.more = more
         self.action = action
+    }
+}
+
+extension SearchResult {
+    /// A row under “More”. Enter or ⌘C copies it.
+    static func conversion(
+        _ text: String, name: String, symbol: String,
+        copy: @escaping @MainActor @Sendable (String) -> Void
+    ) -> SearchResult {
+        SearchResult(
+            id: "more \(name)",
+            title: text,
+            subtitle: name,
+            section: moreSection,
+            icon: .symbol(symbol),
+            copyText: text,
+            action: { copy(text) }
+        )
     }
 }
 

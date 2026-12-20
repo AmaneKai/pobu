@@ -1,3 +1,4 @@
+import Foundation
 import PobuCore
 
-PobuApp.run(showOnLaunch: CommandLine.arguments.contains("--show"))
+exit(PobuApp.main(arguments: Array(CommandLine.arguments.dropFirst())))

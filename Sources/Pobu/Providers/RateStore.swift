@@ -65,7 +65,7 @@ final class RateStore: Sendable {
     }
 
     /// Checks every hour, so a failed fetch is retried and a sleeping Mac catches up.
-    func startRefreshing(everyHours hours: Int) {
+    func startRefreshing(everyHours hours: Int) -> Task<Void, Never> {
         Task.detached(priority: .utility) {
             while !Task.isCancelled {
                 await self.refreshIfStale(everyHours: hours)

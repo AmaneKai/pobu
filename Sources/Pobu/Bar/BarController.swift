@@ -15,6 +15,8 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private var fallbacks: [SearchResult] = []
     /// Set by “Search Files”, until the bar is hidden or the field emptied.
     private var onlyFiles = false
+    /// Set by Tab, until the text changes.
+    private var showsMore = false
     private var answers: [SearchResult] = []
     private let panel: BarPanel
     private let searchField: NSTextField
@@ -143,11 +145,22 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     func hide() {
         panel.orderOut(nil)
         onlyFiles = false
+        showsMore = false
+    }
+
+    /// Shows or hides other conversions of the answer. Returns false if there are none.
+    @discardableResult
+    func toggleMore() -> Bool {
+        guard answers.contains(where: { !$0.more.isEmpty }) else { return false }
+        showsMore.toggle()
+        showResults(selecting: nil)
+        return true
     }
 
     func updateQuery(_ query: String) {
         let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if typed.isEmpty { onlyFiles = false }
+        showsMore = false
         answers =
             onlyFiles
             ? []
@@ -212,6 +225,9 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let top = answers.prefix(limit - reserved)
         let shown = onlyFiles ? foundFiles : Array(foundFiles.prefix(limit - top.count))
         results = Array(top) + shown + fallbacks
+        if showsMore, let answer = answers.first(where: { !$0.more.isEmpty }) {
+            results = [answer] + answer.more.prefix(maxResults - 1)
+        }
         selectedIndex = results.isEmpty ? nil : results.firstIndex { $0.id == id } ?? 0
         firstVisible = 0
         revealSelection()
@@ -329,6 +345,10 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             return true
         case #selector(NSResponder.moveDown(_:)):
             moveSelection(delta: 1)
+            return true
+        case #selector(NSResponder.insertTab(_:)):
+            // Always handled, so Tab never takes the focus out of the field.
+            toggleMore()
             return true
         case #selector(NSResponder.insertNewline(_:)):
             activateSelected()

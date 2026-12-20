@@ -19,6 +19,8 @@ run_tests() {
 label=dev.pobu.app
 app_dest="$HOME/Applications/Pobu.app"
 agent="$HOME/Library/LaunchAgents/$label.plist"
+cli="$HOME/.local/bin/pobu"
+cli_target="$app_dest/Contents/MacOS/pobu"
 
 case "$cmd" in
   format)
@@ -80,10 +82,19 @@ PLIST
       sleep 1
     done
     echo "Installed $app_dest. It now starts at login."
+    # Never replaces a `pobu` that is not our own link.
+    if [[ ! -e "$cli" && ! -L "$cli" ]] || [[ "$(readlink "$cli")" == "$cli_target" ]]; then
+      mkdir -p "$HOME/.local/bin"
+      ln -sfn "$cli_target" "$cli"
+      echo "Linked the pobu command to $cli"
+    else
+      echo "$cli already exists. Not replacing it." >&2
+    fi
     ;;
   uninstall)
     launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
     rm -f "$agent"
+    [[ "$(readlink "$cli")" != "$cli_target" ]] || rm "$cli"
     rm -rf "$app_dest"
     echo "Removed Pobu and its login item. Your config and data are untouched."
     ;;
