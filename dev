@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cmd="${1:-check}"
+shift || true
+
+# Command Line Tools (no Xcode) ships Testing.framework outside SwiftPM's search path.
+test_flags=()
+if [[ "$(xcode-select -p)" == /Library/Developer/CommandLineTools ]]; then
+  frameworks=/Library/Developer/CommandLineTools/Library/Developer/Frameworks
+  test_flags=(-Xswiftc -F -Xswiftc "$frameworks" -Xlinker -F -Xlinker "$frameworks"
+    -Xlinker -rpath -Xlinker "$frameworks")
+fi
+
+run_tests() {
+  swift test ${test_flags[@]+"${test_flags[@]}"} "$@"
+}
+
+case "$cmd" in
+  format)
+    swift format --in-place --recursive Sources Tests Package.swift
+    ;;
+  check)
+    swift format lint --strict --recursive Sources Tests Package.swift
+    swift build -Xswiftc -warnings-as-errors
+    run_tests
+    ;;
+  test)
+    run_tests "$@"
+    ;;
+  run)
+    swift run pobu "$@"
+    ;;
+  package)
+    swift build -c release -Xswiftc -warnings-as-errors
+    bin_dir="$(swift build -c release --show-bin-path)"
+    app=".build/Pobu.app"
+    rm -rf "$app"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    cp "$bin_dir/pobu" "$app/Contents/MacOS/pobu"
+    cp Bundle/Info.plist "$app/Contents/Info.plist"
+    echo "Packaged $app"
+    ;;
+  *)
+    echo "Usage: ./dev {check|format|test|run|package}" >&2
+    exit 1
+    ;;
+esac
