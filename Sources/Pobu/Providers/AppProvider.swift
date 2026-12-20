@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 /// An installed macOS application bundle discovered on disk.
 struct AppEntry: Sendable, Equatable {
@@ -7,8 +8,10 @@ struct AppEntry: Sendable, Equatable {
 }
 
 /// Searches installed macOS applications by fuzzy name match.
-struct AppProvider: AnswerProvider {
-    private let apps: [AppEntry]
+final class AppProvider: AnswerProvider {
+    private let index: OSAllocatedUnfairLock<[AppEntry]>
+    private let directories: [URL]
+    private let extraApps: [URL]
     private let maxResults: Int
     private let openApp: @MainActor @Sendable (URL) -> Void
 
@@ -70,31 +73,47 @@ struct AppProvider: AnswerProvider {
         return found
     }
 
+    /// A fixed list of apps, which `rescan` leaves alone.
     init(
         apps: [AppEntry],
         maxResults: Int = 8,
         openApp: @escaping @MainActor @Sendable (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
-        self.apps = apps
+        self.index = OSAllocatedUnfairLock(initialState: apps)
+        self.directories = []
+        self.extraApps = []
         self.maxResults = maxResults
         self.openApp = openApp
     }
 
     init(
-        directories: [URL] = defaultDirectories,
+        directories: [URL] = AppProvider.defaultDirectories,
+        extraApps: [URL] = AppProvider.defaultExtraApps,
         maxResults: Int = 8,
         openApp: @escaping @MainActor @Sendable (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
-        self.init(
-            apps: Self.scan(directories: directories), maxResults: maxResults, openApp: openApp)
+        let apps = Self.scan(directories: directories, extraApps: extraApps)
+        self.index = OSAllocatedUnfairLock(initialState: apps)
+        self.directories = directories
+        self.extraApps = extraApps
+        self.maxResults = maxResults
+        self.openApp = openApp
     }
 
-    var iconURLs: [URL] { apps.map(\.url) }
+    /// Reads the folders again, to pick up installed and removed apps.
+    func rescan() {
+        guard !directories.isEmpty else { return }
+        let apps = Self.scan(directories: directories, extraApps: extraApps)
+        index.withLock { $0 = apps }
+    }
+
+    var iconURLs: [URL] { index.withLock { $0 }.map(\.url) }
 
     func answer(for query: String) -> [SearchResult]? {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
+        let apps = index.withLock { $0 }
         let matches = apps.compactMap { app -> (app: AppEntry, score: Int)? in
             FuzzyMatcher.score(query: trimmed, candidate: app.name).map { (app, $0) }
         }

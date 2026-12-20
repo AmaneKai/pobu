@@ -13,7 +13,7 @@ enum BarViews {
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = .systemFont(ofSize: 22, weight: .regular)
-        field.placeholderString = "Pobu"
+        field.placeholderString = "Search"
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         return field

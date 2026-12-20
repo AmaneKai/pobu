@@ -5,6 +5,7 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let maxResults: Int
     private let providers: [any AnswerProvider]
     private let pasteboard: NSPasteboard
+    private var appWatcher: DirectoryWatcher?
     private let panel: BarPanel
     private let searchField: NSTextField
     private let resultList: ResultListView
@@ -16,12 +17,22 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     var isVisible: Bool { panel.isVisible }
 
     convenience init(settings: Settings) {
+        let apps = AppProvider()
         self.init(
             providers: [
                 MathProvider(), UnitProvider(), TimeProvider(),
-                CurrencyProvider(defaultTarget: settings.defaultCurrency), AppProvider(),
+                CurrencyProvider(defaultTarget: settings.defaultCurrency), apps,
             ],
             maxResults: settings.maxResults)
+        watch(apps)
+    }
+
+    /// Rescans when apps are installed or removed.
+    private func watch(_ apps: AppProvider) {
+        appWatcher = DirectoryWatcher(directories: AppProvider.defaultDirectories) {
+            apps.rescan()
+            Task { @MainActor in IconCache.shared.warmUp(apps.iconURLs) }
+        }
     }
 
     init(
@@ -47,6 +58,7 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.hide() }
         panel.onCopy = { [weak self] in self?.copySelected() ?? false }
+        panel.onNumber = { [weak self] number in self?.activate(number: number) ?? false }
         searchField.delegate = self
         resultList.onSelect = { [weak self] index in self?.activate(at: index) }
         IconCache.shared.warmUp(providers.flatMap(\.iconURLs))
@@ -123,6 +135,14 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         guard let index = selectedIndex, let text = results[index].copyText else { return false }
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+        return true
+    }
+
+    /// Runs result 1 to 9. Returns false if there is no such result.
+    @discardableResult
+    func activate(number: Int) -> Bool {
+        guard results.indices.contains(number - 1) else { return false }
+        activate(at: number - 1)
         return true
     }
 
