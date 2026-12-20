@@ -16,7 +16,9 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     var isVisible: Bool { panel.isVisible }
 
     init(
-        providers: [any AnswerProvider] = [MathProvider(), UnitProvider(), AppProvider()],
+        providers: [any AnswerProvider] = [
+            MathProvider(), UnitProvider(), TimeProvider(), AppProvider(),
+        ],
         pasteboard: NSPasteboard = .general
     ) {
         let rect = NSRect(origin: .zero, size: BarViews.barSize)
