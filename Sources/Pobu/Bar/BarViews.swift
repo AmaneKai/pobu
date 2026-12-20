@@ -35,6 +35,29 @@ enum BarViews {
         return stack
     }
 
+    /// Stacks the fixed-height input row above the dynamically sized result list.
+    static func container(inputRow: NSView, resultList: ResultListView) -> NSView {
+        let container = NSView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(inputRow)
+        container.addSubview(resultList)
+
+        NSLayoutConstraint.activate([
+            container.widthAnchor.constraint(equalToConstant: barSize.width),
+
+            inputRow.topAnchor.constraint(equalTo: container.topAnchor),
+            inputRow.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            inputRow.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            inputRow.heightAnchor.constraint(equalToConstant: barSize.height),
+
+            resultList.topAnchor.constraint(equalTo: inputRow.bottomAnchor),
+            resultList.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            resultList.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            resultList.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        return container
+    }
+
     static func backdrop(wrapping content: NSView) -> NSView {
         #if compiler(>=6.2)
             if #available(macOS 26, *) {

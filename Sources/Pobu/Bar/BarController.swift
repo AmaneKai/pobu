@@ -2,20 +2,37 @@ import AppKit
 
 @MainActor
 final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
+    private let maxResults = 8
+    private let providers: [any AnswerProvider]
     private let panel: BarPanel
     private let searchField: NSTextField
+    private let resultList: ResultListView
 
-    override init() {
+    private(set) var results: [SearchResult] = []
+    private(set) var selectedIndex: Int?
+
+    var panelFrame: NSRect { panel.frame }
+    var isVisible: Bool { panel.isVisible }
+
+    init(providers: [any AnswerProvider] = [AppProvider()]) {
         let rect = NSRect(origin: .zero, size: BarViews.barSize)
+        self.providers = providers
         self.panel = BarPanel(contentRect: rect)
         self.searchField = BarViews.searchField()
+        self.resultList = ResultListView()
 
         super.init()
 
-        panel.contentView = BarViews.backdrop(wrapping: BarViews.inputRow(searchField: searchField))
+        let content = BarViews.container(
+            inputRow: BarViews.inputRow(searchField: searchField),
+            resultList: resultList
+        )
+        panel.contentView = BarViews.backdrop(wrapping: content)
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.hide() }
         searchField.delegate = self
+        resultList.onSelect = { [weak self] index in self?.activate(at: index) }
+        IconCache.shared.warmUp(providers.flatMap(\.iconURLs))
     }
 
     func toggle() {
@@ -35,6 +52,40 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     func hide() {
         panel.orderOut(nil)
         searchField.stringValue = ""
+        updateQuery("")
+    }
+
+    func updateQuery(_ query: String) {
+        let matched =
+            providers
+            .compactMap { $0.answer(for: query) }
+            .flatMap { $0 }
+            .prefix(maxResults)
+
+        results = Array(matched)
+        selectedIndex = results.isEmpty ? nil : 0
+        resultList.update(results: results, selectedIndex: selectedIndex)
+        resizePanelToFit()
+    }
+
+    func moveSelection(delta: Int) {
+        guard !results.isEmpty else { return }
+        let current = selectedIndex ?? 0
+        let next = min(max(current + delta, 0), results.count - 1)
+        selectedIndex = next
+        resultList.setSelectedIndex(next)
+    }
+
+    func activateSelected() {
+        guard let index = selectedIndex else { return }
+        activate(at: index)
+    }
+
+    func activate(at index: Int) {
+        guard results.indices.contains(index) else { return }
+        let action = results[index].action
+        hide()
+        action()
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -42,7 +93,7 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        // M2: dispatch searchField.stringValue to providers
+        updateQuery(searchField.stringValue)
     }
 
     func control(
@@ -50,15 +101,33 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         textView: NSTextView,
         doCommandBy commandSelector: Selector
     ) -> Bool {
-        if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+        switch commandSelector {
+        case #selector(NSResponder.cancelOperation(_:)):
             hide()
             return true
-        }
-        if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-            hide()
+        case #selector(NSResponder.moveUp(_:)):
+            moveSelection(delta: -1)
             return true
+        case #selector(NSResponder.moveDown(_:)):
+            moveSelection(delta: 1)
+            return true
+        case #selector(NSResponder.insertNewline(_:)):
+            activateSelected()
+            return true
+        default:
+            return false
         }
-        return false
+    }
+
+    private func resizePanelToFit() {
+        var frame = panel.frame
+        let topY = frame.maxY
+        let newHeight = BarViews.barSize.height + resultList.preferredHeight
+        guard frame.size.height != newHeight else { return }
+
+        frame.size.height = newHeight
+        frame.origin.y = topY - newHeight
+        panel.setFrame(frame, display: true)
     }
 
     private func positionPanel() {
