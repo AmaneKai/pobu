@@ -17,7 +17,8 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
 
     init(
         providers: [any AnswerProvider] = [
-            MathProvider(), UnitProvider(), TimeProvider(), AppProvider(),
+            MathProvider(), UnitProvider(), TimeProvider(), CurrencyProvider(),
+            AppProvider(),
         ],
         pasteboard: NSPasteboard = .general
     ) {

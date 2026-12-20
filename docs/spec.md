@@ -149,6 +149,8 @@ if Spotlight still owns `⌘Space`.
 5. Make no network call while the user types.
 6. When offline, use the last saved rates and show their age.
 7. The user can turn the fetch off: `currency off` in the config.
+8. `peso`, `dollar`, `$` and `krone` mean the Mac's currency if it is one of them. Otherwise they
+   mean MXN, USD and NOK. Yen and won show no decimals.
 
 #### Copy
 1. `⌘C` copies the selected answer.

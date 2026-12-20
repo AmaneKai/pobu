@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerHotKey()
+        RateStore.shared.startRefreshing()
         if showOnLaunch {
             bar.show()
         }
