@@ -43,6 +43,7 @@ case "$cmd" in
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     cp "$bin_dir/pobu" "$app/Contents/MacOS/pobu"
     cp Bundle/Info.plist "$app/Contents/Info.plist"
+    cp Bundle/Pobu.icns "$app/Contents/Resources/Pobu.icns"
     echo "Packaged $app"
     ;;
   install)
