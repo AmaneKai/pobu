@@ -90,7 +90,7 @@ struct BarControllerTests {
         #expect(controller.selectedIndex == 0)
     }
 
-    @Test func activateSelectedOpensSelectedAppAndResetsBar() {
+    @Test func activateSelectedOpensSelectedAppAndHidesBar() {
         var opened: [URL] = []
         let controller = makeController { url in
             opened.append(url)
@@ -101,12 +101,10 @@ struct BarControllerTests {
         controller.activateSelected()
 
         #expect(opened == [URL(fileURLWithPath: "/Applications/Visual Studio Code.app")])
-        #expect(controller.results.isEmpty)
-        #expect(controller.selectedIndex == nil)
-        #expect(controller.panelFrame.height == BarViews.barSize.height)
+        #expect(!controller.isVisible)
     }
 
-    @Test func activateAtIndexOpensClickedRowAndResetsBar() {
+    @Test func activateAtIndexOpensClickedRowAndHidesBar() {
         var opened: [URL] = []
         let controller = makeController { url in
             opened.append(url)
@@ -116,25 +114,24 @@ struct BarControllerTests {
         controller.activate(at: 1)
 
         #expect(opened == [URL(fileURLWithPath: "/System/Applications/Calendar.app")])
-        #expect(controller.results.isEmpty)
-        #expect(controller.panelFrame.height == BarViews.barSize.height)
+        #expect(!controller.isVisible)
     }
 
-    @Test func hideResetsWithoutOpeningApp() {
+    @Test func reopeningKeepsTheQueryAndSelectsIt() {
         var opened: [URL] = []
         let controller = makeController { url in
             opened.append(url)
         }
 
-        controller.updateQuery("safari")
-        #expect(controller.results.count == 1)
-
+        controller.query = "safari"
         controller.hide()
+        controller.show()
 
+        #expect(controller.query == "safari")
+        #expect(controller.selectedText == "safari")
+        #expect(controller.results.map(\.title) == ["Safari"])
         #expect(opened.isEmpty)
-        #expect(controller.results.isEmpty)
-        #expect(controller.selectedIndex == nil)
-        #expect(controller.panelFrame.height == BarViews.barSize.height)
+        controller.hide()
     }
 
     @Test func enterWithNoMatchesDoesNotOpenAnything() {

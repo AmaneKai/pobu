@@ -164,7 +164,10 @@ final class AppProvider: AnswerProvider {
         return SearchResult(
             id: app.url.path,
             title: app.name,
+            kind: "Application",
+            section: SearchResult.appsSection,
             icon: .file(app.url),
+            fileURL: app.url,
             action: {
                 usage?.record(app.url.path)
                 openApp(app.url)

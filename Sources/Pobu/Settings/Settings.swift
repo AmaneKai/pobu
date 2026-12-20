@@ -6,6 +6,7 @@ struct Settings: Equatable, Sendable {
     var hotKey = HotKey.defaultToggle
     var maxResults = 8
     var showRecent = true
+    var files = true
     /// Target for a bare amount. `nil` means the Mac's currency.
     var defaultCurrency: String?
     var currencyFetch = true
@@ -64,6 +65,9 @@ struct Settings: Equatable, Sendable {
         case "show-recent":
             guard value == "on" || value == "off" else { return "show-recent must be on or off" }
             showRecent = value == "on"
+        case "files":
+            guard value == "on" || value == "off" else { return "files must be on or off" }
+            files = value == "on"
         case "default-currency":
             let code = value.uppercased()
             guard Locale.commonISOCurrencyCodes.contains(code) else {

@@ -7,8 +7,10 @@ A small, fast launcher for macOS. Press `⌘Space`, type, press Enter.
 ## What it does
 
 - Opens apps, with fuzzy matching and recently used apps
+- Finds files and folders by name, using Spotlight's index
 - Calculates: `(4+5)^2`
 - Converts units and temperature: `32 ft to m`, `98.8F`
+- Offers a search inside files or a dictionary lookup for whatever you typed
 - Shows the time elsewhere: `time in tokyo`
 - Converts currency: `100 usd to php`
 
@@ -31,7 +33,8 @@ Shortcuts → Spotlight, or choose another `hotkey` below.
 | `↑` `↓` | Move the selection |
 | `Enter` | Open the app or copy the answer |
 | `⌘1` … `⌘9` | Run that result |
-| `⌘C` | Copy the answer |
+| `⌘C` | Copy the answer or file path |
+| `⌘Return` | Show the app or file in Finder |
 | `Esc` | Hide |
 
 ## Config
@@ -42,6 +45,7 @@ Optional, in `~/.config/pobu/config`. Restart Pobu after changing it.
 hotkey cmd+space
 max-results 8
 show-recent on
+files on
 default-currency usd
 currency on
 currency-refresh 24

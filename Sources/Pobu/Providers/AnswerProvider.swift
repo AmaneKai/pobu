@@ -31,30 +31,50 @@ struct SearchResult: Sendable {
         }
     }
 
+    static let appsSection = "Results"
+    static let filesSection = "Files"
+    static let contentsSection = "Inside Files"
+
     let id: String
     let title: String
     let subtitle: String?
+    /// Shown at the right edge of the row, such as "Application".
+    let kind: String?
+    /// Rows with the same section are listed under one heading.
+    let section: String?
+    /// The file that ⌘Return shows in Finder.
+    let fileURL: URL?
     let icon: Icon
     /// Text that ⌘C copies when this result is selected, or `nil` if it has none.
     let copyText: String?
     let card: Card?
+    /// Choosing this shows matching files in the bar instead of closing it.
+    let searchesFiles: Bool
     let action: @MainActor @Sendable () -> Void
 
     init(
         id: String,
         title: String,
         subtitle: String? = nil,
+        kind: String? = nil,
+        section: String? = nil,
         icon: Icon,
         copyText: String? = nil,
+        fileURL: URL? = nil,
         card: Card? = nil,
+        searchesFiles: Bool = false,
         action: @escaping @MainActor @Sendable () -> Void
     ) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
+        self.kind = kind
+        self.section = section
+        self.fileURL = fileURL
         self.icon = icon
         self.copyText = copyText
         self.card = card
+        self.searchesFiles = searchesFiles
         self.action = action
     }
 }

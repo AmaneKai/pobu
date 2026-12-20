@@ -8,6 +8,9 @@ final class BarPanel: NSPanel {
     /// Called for ⌘1 to ⌘9. Returns true if there was a result to run.
     var onNumber: ((Int) -> Bool)?
 
+    /// Called for ⌘Return. Returns true if there was something to show in Finder.
+    var onReveal: (() -> Bool)?
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
@@ -42,6 +45,9 @@ final class BarPanel: NSPanel {
             && event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command
         guard isCommandOnly, let key = event.charactersIgnoringModifiers?.lowercased() else {
             return super.performKeyEquivalent(with: event)
+        }
+        if key == "\r" && onReveal?() == true {
+            return true
         }
         if key == "c" && !hasHighlightedText, onCopy?() == true {
             return true
