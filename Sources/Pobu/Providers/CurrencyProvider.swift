@@ -4,12 +4,14 @@ import AppKit
 struct CurrencyProvider: AnswerProvider {
     private let store: RateStore
     private let homeCurrency: String
+    private let defaultTarget: String
     private let now: @Sendable () -> Date
     private let copy: @MainActor @Sendable (String) -> Void
 
     init(
         store: RateStore = .shared,
         homeCurrency: String = Locale.current.currency?.identifier ?? "USD",
+        defaultTarget: String? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
         copy: @escaping @MainActor @Sendable (String) -> Void = { text in
             NSPasteboard.general.clearContents()
@@ -18,6 +20,7 @@ struct CurrencyProvider: AnswerProvider {
     ) {
         self.store = store
         self.homeCurrency = homeCurrency
+        self.defaultTarget = defaultTarget ?? homeCurrency
         self.now = now
         self.copy = copy
     }
@@ -28,7 +31,7 @@ struct CurrencyProvider: AnswerProvider {
         else {
             return nil
         }
-        let target = parsed.to ?? (parsed.from == homeCurrency ? "USD" : homeCurrency)
+        let target = parsed.to ?? (parsed.from == defaultTarget ? "USD" : defaultTarget)
         // A bare amount already in the only default has nothing to convert to.
         guard parsed.to != nil || target != parsed.from,
             let fromRate = snapshot.rates[parsed.from], let toRate = snapshot.rates[target]

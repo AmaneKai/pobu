@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor
 final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
-    private let maxResults = 8
+    private let maxResults: Int
     private let providers: [any AnswerProvider]
     private let pasteboard: NSPasteboard
     private let panel: BarPanel
@@ -15,13 +15,21 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     var panelFrame: NSRect { panel.frame }
     var isVisible: Bool { panel.isVisible }
 
+    convenience init(settings: Settings) {
+        self.init(
+            providers: [
+                MathProvider(), UnitProvider(), TimeProvider(),
+                CurrencyProvider(defaultTarget: settings.defaultCurrency), AppProvider(),
+            ],
+            maxResults: settings.maxResults)
+    }
+
     init(
-        providers: [any AnswerProvider] = [
-            MathProvider(), UnitProvider(), TimeProvider(), CurrencyProvider(),
-            AppProvider(),
-        ],
-        pasteboard: NSPasteboard = .general
+        providers: [any AnswerProvider],
+        pasteboard: NSPasteboard = .general,
+        maxResults: Int = 8
     ) {
+        self.maxResults = maxResults
         let rect = NSRect(origin: .zero, size: BarViews.barSize)
         self.providers = providers
         self.pasteboard = pasteboard

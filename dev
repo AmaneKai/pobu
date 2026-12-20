@@ -16,6 +16,10 @@ run_tests() {
   swift test ${test_flags[@]+"${test_flags[@]}"} "$@"
 }
 
+label=dev.pobu.app
+app_dest="$HOME/Applications/Pobu.app"
+agent="$HOME/Library/LaunchAgents/$label.plist"
+
 case "$cmd" in
   format)
     swift format --in-place --recursive Sources Tests Package.swift
@@ -41,8 +45,47 @@ case "$cmd" in
     cp Bundle/Info.plist "$app/Contents/Info.plist"
     echo "Packaged $app"
     ;;
+  install)
+    "$0" package
+    if [[ -e "$app_dest" ]] &&
+      [[ "$(defaults read "$app_dest/Contents/Info" CFBundleIdentifier 2>/dev/null)" != "$label" ]]; then
+      echo "$app_dest is a different app. Not replacing it." >&2
+      exit 1
+    fi
+    launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+    mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+    rm -rf "$app_dest"
+    cp -R .build/Pobu.app "$app_dest"
+    codesign --force --sign - "$app_dest"
+    cat >"$agent" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$label</string>
+    <key>ProgramArguments</key><array><string>$app_dest/Contents/MacOS/pobu</string></array>
+    <key>RunAtLoad</key><true/>
+    <key>ProcessType</key><string>Interactive</string>
+    <key>StandardErrorPath</key><string>$HOME/Library/Logs/pobu.log</string>
+</dict>
+</plist>
+PLIST
+    # bootout finishes in the background, so the first bootstrap can be too early.
+    for attempt in 1 2 3 4 5; do
+      launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null && break
+      [[ $attempt == 5 ]] && { echo "Could not start the login item" >&2; exit 1; }
+      sleep 1
+    done
+    echo "Installed $app_dest. It now starts at login."
+    ;;
+  uninstall)
+    launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+    rm -f "$agent"
+    rm -rf "$app_dest"
+    echo "Removed Pobu and its login item. Your config and data are untouched."
+    ;;
   *)
-    echo "Usage: ./dev {check|format|test|run|package}" >&2
+    echo "Usage: ./dev {check|format|test|run|package|install|uninstall}" >&2
     exit 1
     ;;
 esac

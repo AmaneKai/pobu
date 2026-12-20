@@ -21,7 +21,6 @@ final class RateStore: Sendable {
             .appendingPathComponent("Library/Application Support/Pobu/rates.json"))
 
     private static let endpoint = URL(string: "https://api.frankfurter.dev/v2/rates?base=eur")!
-    private static let maxAge: TimeInterval = 24 * 60 * 60
 
     private let fileURL: URL
     private let fetch: @Sendable () async throws -> Data
@@ -43,9 +42,10 @@ final class RateStore: Sendable {
 
     var snapshot: Snapshot? { stored.withLock { $0 } }
 
-    /// Fetches when the saved rates are over a day old. A failure keeps the old rates.
-    func refreshIfStale() async {
-        if let snapshot, now().timeIntervalSince(snapshot.fetchedAt) < Self.maxAge { return }
+    /// Fetches when the saved rates are too old. A failure keeps the old rates.
+    func refreshIfStale(everyHours hours: Int = 24) async {
+        let maxAge = TimeInterval(hours * 60 * 60)
+        if let snapshot, now().timeIntervalSince(snapshot.fetchedAt) < maxAge { return }
         guard let data = try? await fetch(),
             let rows = try? JSONDecoder().decode([Row].self, from: data)
         else { return }
@@ -65,10 +65,10 @@ final class RateStore: Sendable {
     }
 
     /// Checks every hour, so a failed fetch is retried and a sleeping Mac catches up.
-    func startRefreshing() {
+    func startRefreshing(everyHours hours: Int) {
         Task.detached(priority: .utility) {
             while !Task.isCancelled {
-                await self.refreshIfStale()
+                await self.refreshIfStale(everyHours: hours)
                 try? await Task.sleep(for: .seconds(60 * 60))
             }
         }
