@@ -1,30 +1,4 @@
-import AppKit
 import Carbon
-
-enum Modifier: String, CaseIterable, Hashable, Sendable {
-    case command = "cmd"
-    case option = "opt"
-    case control = "ctrl"
-    case shift = "shift"
-
-    var carbonBit: UInt32 {
-        switch self {
-        case .command: UInt32(cmdKey)
-        case .option: UInt32(optionKey)
-        case .control: UInt32(controlKey)
-        case .shift: UInt32(shiftKey)
-        }
-    }
-
-    var cocoaFlag: NSEvent.ModifierFlags {
-        switch self {
-        case .command: .command
-        case .option: .option
-        case .control: .control
-        case .shift: .shift
-        }
-    }
-}
 
 struct HotKey: Equatable, Sendable {
     let keyCode: UInt32
@@ -35,10 +9,10 @@ struct HotKey: Equatable, Sendable {
         modifiers: UInt32(cmdKey)
     )
 
-    var cocoaModifiers: NSEvent.ModifierFlags {
-        NSEvent.ModifierFlags(
-            Modifier.allCases.filter { modifiers & $0.carbonBit != 0 }.map(\.cocoaFlag)
-        )
+    /// True if a macOS shortcut uses the same keys. macOS reports modifiers as Carbon bits.
+    func matches(keyCode: Int, modifiers: Int) -> Bool {
+        let mask = cmdKey | optionKey | controlKey | shiftKey
+        return keyCode == Int(self.keyCode) && modifiers & mask == Int(self.modifiers)
     }
 }
 
@@ -63,20 +37,15 @@ final class HotKeyManager {
             return false
         }
 
-        let mask: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
-        for entry in entries {
-            guard let enabled = entry["kHISymbolicHotKeyEnabled"] as? Bool, enabled,
-                let code = entry["kHISymbolicHotKeyCode"] as? Int,
-                let rawMods = entry["kHISymbolicHotKeyModifiers"] as? UInt
+        return entries.contains { entry in
+            guard let enabled = entry[kHISymbolicHotKeyEnabled as String] as? Bool, enabled,
+                let code = entry[kHISymbolicHotKeyCode as String] as? Int,
+                let modifiers = entry[kHISymbolicHotKeyModifiers as String] as? Int
             else {
-                continue
+                return false
             }
-            let mods = NSEvent.ModifierFlags(rawValue: rawMods).intersection(mask)
-            if code == Int(hotKey.keyCode) && mods == hotKey.cocoaModifiers {
-                return true
-            }
+            return hotKey.matches(keyCode: code, modifiers: modifiers)
         }
-        return false
     }
 
     @discardableResult

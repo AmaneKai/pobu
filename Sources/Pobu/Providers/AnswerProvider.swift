@@ -10,10 +10,20 @@ struct SearchResult: Sendable {
         case symbol(String)
     }
 
+    /// Extra text for a result shown as a large card instead of a row.
+    struct Card: Sendable, Equatable {
+        let input: String
+        let inputCaption: String
+        let answerCaption: String
+    }
+
     let id: String
     let title: String
     let subtitle: String?
     let icon: Icon
+    /// Text that ⌘C copies when this result is selected, or `nil` if it has none.
+    let copyText: String?
+    let card: Card?
     let action: @MainActor @Sendable () -> Void
 
     init(
@@ -21,12 +31,16 @@ struct SearchResult: Sendable {
         title: String,
         subtitle: String? = nil,
         icon: Icon,
+        copyText: String? = nil,
+        card: Card? = nil,
         action: @escaping @MainActor @Sendable () -> Void
     ) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
         self.icon = icon
+        self.copyText = copyText
+        self.card = card
         self.action = action
     }
 }

@@ -4,6 +4,7 @@ import AppKit
 final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     private let maxResults = 8
     private let providers: [any AnswerProvider]
+    private let pasteboard: NSPasteboard
     private let panel: BarPanel
     private let searchField: NSTextField
     private let resultList: ResultListView
@@ -14,9 +15,13 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     var panelFrame: NSRect { panel.frame }
     var isVisible: Bool { panel.isVisible }
 
-    init(providers: [any AnswerProvider] = [AppProvider()]) {
+    init(
+        providers: [any AnswerProvider] = [MathProvider(), AppProvider()],
+        pasteboard: NSPasteboard = .general
+    ) {
         let rect = NSRect(origin: .zero, size: BarViews.barSize)
         self.providers = providers
+        self.pasteboard = pasteboard
         self.panel = BarPanel(contentRect: rect)
         self.searchField = BarViews.searchField()
         self.resultList = ResultListView()
@@ -30,9 +35,28 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         panel.contentView = BarViews.backdrop(wrapping: content)
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.hide() }
+        panel.onCopy = { [weak self] in self?.copySelected() ?? false }
         searchField.delegate = self
         resultList.onSelect = { [weak self] index in self?.activate(at: index) }
         IconCache.shared.warmUp(providers.flatMap(\.iconURLs))
+        prewarm()
+    }
+
+    /// Lays out the bar once with results, so the first real use does not pay for it.
+    private func prewarm() {
+        for query in ["a", "1+1", ""] {
+            updateQuery(query)
+            panel.layoutIfNeeded()
+            panel.displayIfNeeded()
+        }
+
+        // The first time a window goes on screen is slow, so do that once while invisible.
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        panel.displayIfNeeded()
+        CATransaction.flush()
+        panel.orderOut(nil)
+        panel.alphaValue = 1
     }
 
     func toggle() {
@@ -47,6 +71,7 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         positionPanel()
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(searchField)
+        panel.invalidateShadow()
     }
 
     func hide() {
@@ -79,6 +104,15 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     func activateSelected() {
         guard let index = selectedIndex else { return }
         activate(at: index)
+    }
+
+    /// Copies the selected result's answer. Returns false if it has nothing to copy.
+    @discardableResult
+    func copySelected() -> Bool {
+        guard let index = selectedIndex, let text = results[index].copyText else { return false }
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        return true
     }
 
     func activate(at index: Int) {
@@ -128,6 +162,7 @@ final class BarController: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         frame.size.height = newHeight
         frame.origin.y = topY - newHeight
         panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
     }
 
     private func positionPanel() {

@@ -18,12 +18,14 @@ final class ResultListView: NSView {
         guard !rowViews.isEmpty else { return 0 }
         return Self.dividerHeight
             + Self.verticalPadding * 2
-            + CGFloat(rowViews.count) * Self.rowHeight
+            + rowViews.map(\.height).reduce(0, +)
     }
 
     private let divider = DividerView()
     private let stackView = NSStackView()
-    private var rowViews: [ResultRowView] = []
+    private var rowViews: [ResultItemView] = []
+    private var rowPool: [ResultRowView] = []
+    private lazy var card = makeCard()
     private var activeConstraints: [NSLayoutConstraint] = []
 
     override init(frame frameRect: NSRect) {
@@ -36,10 +38,11 @@ final class ResultListView: NSView {
 
         stackView.orientation = .vertical
         stackView.alignment = .leading
-        stackView.distribution = .fillEqually
+        stackView.distribution = .fill
         stackView.spacing = 0
         stackView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stackView)
+        for _ in 0..<8 { _ = makeRow() }
 
         activeConstraints = [
             divider.topAnchor.constraint(equalTo: topAnchor),
@@ -69,7 +72,7 @@ final class ResultListView: NSView {
     func update(results: [SearchResult], selectedIndex: Int?) {
         for view in rowViews {
             stackView.removeArrangedSubview(view)
-            view.removeFromSuperview()
+            view.isHidden = true
         }
         rowViews.removeAll()
 
@@ -80,19 +83,46 @@ final class ResultListView: NSView {
             return
         }
 
+        var spareRows = rowPool[...]
         for (index, result) in results.enumerated() {
-            let row = ResultRowView(result: result)
+            let row: ResultItemView
+            if let card = result.card {
+                self.card.configure(answer: result.title, card: card)
+                row = self.card
+            } else {
+                let reused = spareRows.popFirst() ?? makeRow()
+                reused.configure(result)
+                row = reused
+            }
             row.onClick = { [weak self] in
                 self?.onSelect?(index)
             }
+            row.isHidden = false
             stackView.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalTo: stackView.widthAnchor).isActive = true
             rowViews.append(row)
         }
-
         isHidden = false
         NSLayoutConstraint.activate(activeConstraints)
         setSelectedIndex(selectedIndex)
+    }
+
+    /// Rows are kept and refilled, because building views on every keystroke is too slow.
+    private func makeRow() -> ResultRowView {
+        let row = ResultRowView()
+        add(row)
+        rowPool.append(row)
+        return row
+    }
+
+    private func makeCard() -> CalculatorCardView {
+        let card = CalculatorCardView()
+        add(card)
+        return card
+    }
+
+    private func add(_ row: ResultItemView) {
+        stackView.addSubview(row)
+        row.widthAnchor.constraint(equalTo: stackView.widthAnchor).isActive = true
     }
 
     /// Updates only the selection highlight without rebuilding row views.
@@ -124,11 +154,23 @@ private final class DividerView: NSView {
     }
 }
 
+/// The base class for anything that can be selected in the result list.
 @MainActor
-private final class ResultRowView: NSView {
+class ResultItemView: NSView {
     var onClick: (() -> Void)?
+    var isSelected = false
+    var height: CGFloat {
+        self is CalculatorCardView ? CalculatorCardView.height : ResultListView.rowHeight
+    }
 
-    var isSelected: Bool = false {
+    override func mouseDown(with event: NSEvent) {
+        onClick?()
+    }
+}
+
+@MainActor
+private final class ResultRowView: ResultItemView {
+    override var isSelected: Bool {
         didSet {
             updateAppearance()
         }
@@ -136,42 +178,37 @@ private final class ResultRowView: NSView {
 
     private let highlightView = HighlightPillView()
     private let iconView = NSImageView()
-    private let titleLabel: NSTextField
-    private let subtitleLabel: NSTextField?
-    private let isSymbolIcon: Bool
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let subtitleLabel = NSTextField(labelWithString: "")
+    private var isSymbolIcon = false
 
-    init(result: SearchResult) {
-        self.titleLabel = NSTextField(labelWithString: result.title)
-        if let subtitle = result.subtitle {
-            self.subtitleLabel = NSTextField(labelWithString: subtitle)
-        } else {
-            self.subtitleLabel = nil
-        }
+    init() {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        setupViews()
+    }
+
+    func configure(_ result: SearchResult) {
+        titleLabel.stringValue = result.title
+        subtitleLabel.stringValue = result.subtitle ?? ""
+        subtitleLabel.isHidden = result.subtitle == nil
 
         switch result.icon {
         case .file(let url):
-            self.isSymbolIcon = false
+            isSymbolIcon = false
+            iconView.contentTintColor = nil
             iconView.image = IconCache.shared.image(for: url)
         case .symbol(let name):
-            self.isSymbolIcon = true
+            isSymbolIcon = true
             iconView.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
             iconView.symbolConfiguration = .init(pointSize: 18, weight: .medium)
         }
-
-        super.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
-
-        setupViews()
         updateAppearance()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        onClick?()
     }
 
     private func setupViews() {
@@ -186,17 +223,13 @@ private final class ResultRowView: NSView {
         titleLabel.maximumNumberOfLines = 1
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        var arrangedViews: [NSView] = [iconView, titleLabel]
-        if let subtitleLabel {
-            subtitleLabel.font = .systemFont(ofSize: 13, weight: .regular)
-            subtitleLabel.alignment = .right
-            subtitleLabel.lineBreakMode = .byTruncatingTail
-            subtitleLabel.maximumNumberOfLines = 1
-            subtitleLabel.setContentHuggingPriority(.required, for: .horizontal)
-            arrangedViews.append(subtitleLabel)
-        }
+        subtitleLabel.font = .systemFont(ofSize: 13, weight: .regular)
+        subtitleLabel.alignment = .right
+        subtitleLabel.lineBreakMode = .byTruncatingTail
+        subtitleLabel.maximumNumberOfLines = 1
+        subtitleLabel.setContentHuggingPriority(.required, for: .horizontal)
 
-        let rowStack = NSStackView(views: arrangedViews)
+        let rowStack = NSStackView(views: [iconView, titleLabel, subtitleLabel])
         rowStack.orientation = .horizontal
         rowStack.alignment = .centerY
         rowStack.distribution = .fill
@@ -226,7 +259,7 @@ private final class ResultRowView: NSView {
     private func updateAppearance() {
         highlightView.isSelected = isSelected
         titleLabel.textColor = isSelected ? .alternateSelectedControlTextColor : .labelColor
-        subtitleLabel?.textColor =
+        subtitleLabel.textColor =
             isSelected
             ? .alternateSelectedControlTextColor.withAlphaComponent(0.8)
             : .secondaryLabelColor
@@ -238,7 +271,10 @@ private final class ResultRowView: NSView {
 }
 
 @MainActor
-private final class HighlightPillView: NSView {
+final class HighlightPillView: NSView {
+    /// Background strength when not selected.
+    var idleAlpha: CGFloat = 0
+
     override var wantsUpdateLayer: Bool { true }
 
     var isSelected: Bool = false {
@@ -261,6 +297,8 @@ private final class HighlightPillView: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor =
-            isSelected ? NSColor.selectedContentBackgroundColor.cgColor : NSColor.clear.cgColor
+            isSelected && idleAlpha == 0
+            ? NSColor.selectedContentBackgroundColor.cgColor
+            : NSColor.labelColor.withAlphaComponent(isSelected ? idleAlpha * 2 : idleAlpha).cgColor
     }
 }

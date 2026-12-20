@@ -179,66 +179,185 @@ protocol AnswerProvider: Sendable {
 }
 ```
 
-**Configuring default shortcuts and currencies**
+Rules:
 
-I am now processing the newly provided specifications for the Pobu app, noting the specific decisions to set the default hotkey to Command-Space and to utilize either Frankfurter or ExchangeRate-API for currency data integration.
+1. The bar sends the query to every provider.
+2. A provider does a cheap pattern test first. It returns nil right away if the text does not match.
+3. App search is also a provider.
+4. The bar ranks the results. Direct answers (math, units, time, currency) rank above apps.
+   Exact app-name matches rank above direct answers.
+5. A provider never blocks the main thread.
+6. A provider never throws. Bad input returns nil.
 
-**Resolving open currency and licensing questions**
+Parsing notes:
 
-I am weighing the remaining design choices, leaning toward Frankfurter for its central-bank rates to handle currency conversions smoothly. I am also planning to package the release under the MIT license, deferring the bubble pop animation and recent apps toggle to post-launch updates.
+1. Do not use `NSExpression` for math. It raises Objective-C exceptions that Swift cannot catch,
+   and a half-typed expression like `5--` would crash the app. Write a small parser in Swift with
+   no dependencies.
+2. Normalize the text first: trim and lowercase. In math only, read `x` and `×` as `*` and ignore
+   `,` in numbers.
+3. Unit and currency phrases use one grammar: `<number> <unit> (to|in|->) <unit>`.
+4. Currency codes and common names (`usd`, `dollar`, `peso`, `euro`, `yen`) map to ISO codes.
 
-**Discovering massive currency expansion updates**
+## 9. Performance
 
-I am thrilled to find that Frankfurter v2 has significantly broadened its scope for 2026. Reviewing the latest API data, it now comprehensively tracks two hundred nineteen distinct currencies alongside thirty-nine additional assets, vastly improving the depth of global financial metrics available for my current analysis.
+| Measure | Target |
+| :------ | :----- |
+| Hotkey press to bar visible | under 50 ms |
+| Keystroke to updated results | under 16 ms for apps, math, units, time |
+| Idle memory | under 50 MB |
+| Idle CPU | about 0% |
+| App size | a few MB |
 
-**Evaluating API integration requirements**
+How to reach these targets:
 
-I appreciate the absence of mandatory attribution links and API keys, making this ideal for a clean macOS launcher. Furthermore, the explicit encouragement of caching, lack of strict quotas, and open-source MIT backend ensure robust long-term reliability for handling these diverse global rates.
+1. Run all the time. Start at login with a launch agent. Run as an accessory app (no Dock icon).
+2. Create the window once at launch. Hide it with `orderOut`. Show it with `makeKeyAndOrderFront`.
+   Never rebuild it.
+3. Build the app index at launch. Keep it in memory. Update it when files change (FSEvents on
+   `/Applications`, `/System/Applications`, `~/Applications`).
+4. Run slow searches off the main thread. Cancel a search when a new key arrives.
+5. Use a simple fuzzy match: subsequence match with bonuses for prefixes and word starts,
+   plus a small boost for apps the user picks often.
+6. Load nothing lazily on the first keystroke. Warm up everything at launch.
 
-**Uncovering macOS Spotlight hotkey conflict**
+## 10. Architecture
 
-I am analyzing a critical macOS gotcha where enabled system Spotlight settings intercept `⌘Space` before Carbon's `RegisterEventHotKey` can process it, which explains why our shortcut registration is failing.
+```
+Hotkey ──► BarController ──► Providers ──► SearchResults ──► ResultList
+              ▲                                                │
+              └─────────────────── Enter / ⌘C ◄────────────────┘
+```
 
-**Catching broken cross-references**
+Planned folder layout. It copies Rifo's style.
 
-I am investigating a specification anomaly in section 6.3 item 5, specifically tracking down the broken "see 12" cross-reference. Since section 12 actually addresses configuration rather than the intended bubble "pop" animation, I need to resolve this documentation mismatch to ensure accurate implementation details.
+| Directory | Purpose |
+| :-------- | :------ |
+| `Sources/Pobu/App/` | Entry point, single-instance lock, commands |
+| `Sources/Pobu/Bar/` | The panel, the text field, the result list |
+| `Sources/Pobu/Providers/` | One file per provider: apps, math, units, time, currency |
+| `Sources/Pobu/Index/` | App index, file watching, usage counts |
+| `Sources/Pobu/Settings/` | Config file: defaults, parsing, checking |
+| `Sources/Pobu/System/` | Global hotkey, logging, crash reports |
+| `Sources/Pobu/Support/` | Small extensions |
+| `Bundle/` | `Info.plist`, icon, the 16×16 source |
+| `Tests/PobuTests/` | Unit tests |
+| `dev`, `tools/` | The one command for check, test, package, install |
+| `docs/` | This spec and the logo |
 
-**Synthesizing open currency options**
+## 11. Technology
 
-I have located the correct bubble pop animation reference in section 7.2 and am now evaluating the remaining currency source choice between Frankfurter and ExchangeRate-API. I will recommend a reliable open-access API and integrate all user decisions into a finalized draft 2 specification.
+| Layer | Choice |
+| :---- | :----- |
+| Language | Swift 6 with Swift Package Manager. No dependencies. |
+| UI | AppKit: borderless `NSPanel`, `NSTextField`, `NSStackView`. |
+| Hotkey | Carbon `RegisterEventHotKey`. It needs no permission. |
+| App search | Scan `.app` bundles, then watch for changes with FSEvents. |
+| Open app | `NSWorkspace` |
+| Units | `Measurement`, `Unit`, `UnitConverter` |
+| Time zones | `TimeZone` plus a built-in city table |
+| Math | A small hand-written parser |
+| Currency | Frankfurter v2 daily rates, cached to disk. See 11.1. |
+| Running | `Pobu.app` in `~/Applications`, started by a launch agent |
+| Tests | Swift Testing |
+| Format | `swift format`, 100-character lines |
+| Minimum macOS | macOS 14. Glass material needs macOS 26. |
 
-**Refining final hotkey details**
+### 11.1 Currency source
 
-I am reviewing the complete specification line by line to ensure absolute consistency. Having resolved the license placement and currency choices, I am now updating the default hotkey settings in section 6.2 to accurately reflect our chosen `⌘Space` configuration while addressing potential Spotlight conflicts.
+Use Frankfurter v2. It needs no API key. Check its current terms before building M6.
 
-**Analyzing Frankfurter API capabilities**
+Fetch rarely. Save the rates, a timestamp, and the source name to
+`~/Library/Application Support/Pobu/rates.json`.
 
-I am examining the technical specifics of the Frankfurter v2 API, focusing on its endpoint structure and its extensive support for 219 currencies from numerous central banks, ensuring our chosen data source is robust and well-documented for the final specification draft.
+## 12. Configuration
 
-**Comparing free currency APIs**
+A plain file at `~/.config/pobu/config`. One setting per line, in the manner of Rifo and i3.
+The file is optional. Without it, Pobu uses the defaults.
 
-I am weighing Frankfurter v2 against ExchangeRate-API. Frankfurter v2 now supports over 219 currencies without requiring an API key or mandatory attribution, while offering MIT-licensed self-hosting options and no strict quotas, making it significantly more robust for our minimalist launcher bar than its predecessor.
+| Line | Default | Meaning |
+| :--- | :------ | :------ |
+| `hotkey <keys>` | `cmd+space` | Show or hide the bar |
+| `max-results <n>` | `8` | Results shown |
+| `show-recent on\|off` | `on` | List recent apps when the field is empty |
+| `default-currency <code>` | system locale | Target for a bare currency |
+| `currency on\|off` | `on` | Daily rate fetch |
+| `currency-refresh <hours>` | `24` | Time between fetches |
+| `alias <name> <app or command>` | none | Short names (later) |
+| `quicklink <name> <url>` | none | Short links (later) |
 
-**Resolving currency parsing logic**
+A wrong line never stops Pobu. It changes nothing, and the log says which line and why.
+`pobu reload-config` reads the file again.
 
-I am now detailing the specific Frankfurter v2 API response structure, noting its JSON array format and conversion formula. Additionally, I am addressing the ambiguous "krone" edge case in our specification's example to ensure our currency conversion implementation remains unambiguous and robust.
+## 13. Files and logs
 
-**Evaluating launcher startup behavior**
+| Path | Content |
+| :--- | :------ |
+| `~/.config/pobu/config` | Settings |
+| `~/Library/Application Support/Pobu/usage.json` | How often and how recently the user picks each app |
+| `~/Library/Application Support/Pobu/rates.json` | Cached currency rates |
+| `~/Library/Logs/pobu.log` | Log. Rotates at 1 MB. |
 
-I am weighing the pros and cons of displaying recent apps when opening an empty launcher bar, noting how it leverages existing usage data. I lean toward making this enabled by default with a config toggle, while carefully considering how the `Enter` key should behave in this empty state.
+The log names apps and never logs what the user types.
 
-**Updating specification sections for recents**
+## 14. Command line
 
-I am updating sections 6.1, 6.3, 7.1, and 12 to detail the recent apps startup behavior and its configuration toggle. Simultaneously, I am correcting the section 6.3 cross-reference to point to 7.2 and explicitly adding the MIT license to section 5 for final clarity.
+`pobu` with no argument starts the app. A second copy exits at once. With an argument, it sends
+the command to the running copy.
 
-**Auditing parsing design and code**
+```
+pobu toggle | show | hide | reload-config | refresh-rates | dump | debug-log
+```
 
-I am inspecting Section 8 to catch minor spec glitches, specifically noting that our `Result` protocol type name shadows Swift's standard library. Additionally, I am refining the global normalization rules to ensure multiplication character replacements apply only to math contexts rather than corrupting general text queries like currency conversions.
+## 15. Permissions
 
-**Refining bare currency conversion**
+| Feature | Permission |
+| :------ | :--------- |
+| Hotkey, bar, app search, math, units, time, currency | None |
+| Clipboard history (later) | None for reading the pasteboard |
+| Snippets, window snapping (later) | Accessibility |
 
-I am tackling bare currency inputs like `$100`, establishing a default target currency via `Locale.current.currency` or config settings to prevent ambiguity. Simultaneously, I am confirming the `pobu` command-line IPC mechanism and updating Section 11.1 to mandate Frankfurter v2.
+Version 1 asks for no permission.
 
-**Formatting updated specification draft**
+## 16. Privacy
 
-I am now organizing the final response, emphasizing a clean, concise, and direct writing style with scannable tables. I am assembling the structured decisions, minor spec fixes, and the complete Draft 2 specification for direct integration into the project documentation.
+1. No telemetry.
+2. No accounts.
+3. One optional network call: the daily rate fetch. It sends no personal data.
+4. Never log typed text.
+
+## 17. Testing
+
+1. Unit tests for every parser: math, units, temperature, time zones, currency phrases.
+2. Tests that bad input returns nil and never crashes (`5--`, `((`, `1/0`, empty text).
+3. Tests for fuzzy ranking.
+4. Tests for config parsing, including wrong lines.
+5. Manual speed test: measure hotkey to visible with a stopwatch or signposts.
+6. CI runs the format check, the build with warnings as errors, and the tests on macOS.
+
+## 18. Milestones
+
+| # | Milestone | Done when |
+| :- | :-------- | :-------- |
+| M0 | Project setup | `./dev check` passes. An empty app starts at login. |
+| M1 | The bar | The hotkey shows and hides a panel with a text field. Under 50 ms. |
+| M2 | App search | Typing finds apps. Enter opens them. Index updates by itself. |
+| M3 | Math | The math examples in 7.1 work. Bad input never crashes. |
+| M4 | Units and temperature | The unit examples in 7.1 work. `Tab` shows more. |
+| M5 | Time zones | `time in <city>` works offline. |
+| M6 | Currency | Rates fetch, cache, and convert. Offline works. |
+| M7 | Polish | Config file, log, CLI, icon, install script. |
+| M8+ | Later features | One at a time, from 7.2. |
+
+Version 1 means M0 to M7.
+
+## 19. Risks
+
+| Risk | Plan |
+| :--- | :--- |
+| The bar feels slow | Pre-build the window. Keep the index in memory. Measure early. |
+| Spotlight or another app owns the hotkey | Make it configurable. Log a clear warning. |
+| Math parsing edge cases | Write the parser by hand. Test odd input. |
+| The currency API changes or closes | Keep the source behind one small interface. Easy to swap. |
+| Accessibility permission resets after each build | Use a local signing certificate, like Rifo. |
+| Scope grows | Keep the non-goals list. Add features one at a time. |

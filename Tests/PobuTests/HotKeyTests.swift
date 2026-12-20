@@ -1,4 +1,3 @@
-import AppKit
 import Carbon
 import Testing
 
@@ -7,13 +6,12 @@ import Testing
 @Test func defaultHotKeyIsCommandSpace() {
     let key = HotKey.defaultToggle
     #expect(key.keyCode == UInt32(kVK_Space))
-    #expect(key.cocoaModifiers == .command)
+    #expect(key.modifiers == UInt32(cmdKey))
 }
 
-@Test func multipleModifiersMapToCocoaFlags() {
-    let key = HotKey(
-        keyCode: UInt32(kVK_Space),
-        modifiers: UInt32(cmdKey | optionKey | shiftKey)
-    )
-    #expect(key.cocoaModifiers == [.command, .option, .shift])
+@Test func matchesSystemShortcutWithTheSameKeys() {
+    let key = HotKey.defaultToggle
+    #expect(key.matches(keyCode: kVK_Space, modifiers: cmdKey))
+    #expect(!key.matches(keyCode: kVK_Space, modifiers: cmdKey | optionKey))
+    #expect(!key.matches(keyCode: kVK_Return, modifiers: cmdKey))
 }

@@ -64,7 +64,7 @@ enum BarViews {
                 let glass = NSGlassEffectView()
                 glass.cornerRadius = cornerRadius
                 glass.contentView = content
-                return glass
+                return rounded(glass)
             }
         #endif
 
@@ -85,6 +85,25 @@ enum BarViews {
             content.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
         ])
         return effect
+    }
+
+    /// Clips to the rounded shape, so the window has no square corners for its shadow to trace.
+    private static func rounded(_ view: NSView) -> NSView {
+        let clip = NSView()
+        clip.wantsLayer = true
+        clip.layer?.cornerRadius = cornerRadius
+        clip.layer?.cornerCurve = .continuous
+        clip.layer?.masksToBounds = true
+
+        view.translatesAutoresizingMaskIntoConstraints = false
+        clip.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: clip.topAnchor),
+            view.bottomAnchor.constraint(equalTo: clip.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: clip.trailingAnchor),
+        ])
+        return clip
     }
 
     private static func searchIcon() -> NSImageView {
