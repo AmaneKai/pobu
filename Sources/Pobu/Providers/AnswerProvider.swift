@@ -12,9 +12,23 @@ struct SearchResult: Sendable {
 
     /// Extra text for a result shown as a large card instead of a row.
     struct Card: Sendable, Equatable {
+        /// The small heading above the card, such as "Calculator" or "Units".
+        let label: String
         let input: String
         let inputCaption: String
         let answerCaption: String
+
+        init(
+            label: String = "Calculator",
+            input: String,
+            inputCaption: String,
+            answerCaption: String
+        ) {
+            self.label = label
+            self.input = input
+            self.inputCaption = inputCaption
+            self.answerCaption = answerCaption
+        }
     }
 
     let id: String

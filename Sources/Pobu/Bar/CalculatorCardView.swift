@@ -10,6 +10,7 @@ final class CalculatorCardView: ResultItemView {
     private let answerLabel = CalculatorCardView.valueLabel()
     private let inputBadge = BadgeView()
     private let answerBadge = BadgeView()
+    private let sectionLabel = NSTextField(labelWithString: "Calculator")
 
     override var isSelected: Bool {
         didSet { background.isSelected = isSelected }
@@ -20,7 +21,7 @@ final class CalculatorCardView: ResultItemView {
         translatesAutoresizingMaskIntoConstraints = false
         background.idleAlpha = 0.05
 
-        let section = NSTextField(labelWithString: "Calculator")
+        let section = sectionLabel
         section.font = .systemFont(ofSize: 12, weight: .semibold)
         section.textColor = .secondaryLabelColor
 
@@ -74,7 +75,10 @@ final class CalculatorCardView: ResultItemView {
     }
 
     func configure(answer: String, card: SearchResult.Card) {
-        inputLabel.attributedStringValue = Self.dimmingOperators(card.input)
+        sectionLabel.stringValue = card.label
+        inputLabel.attributedStringValue =
+            card.label == "Calculator"
+            ? Self.dimmingOperators(card.input) : Self.styled(card.input)
         answerLabel.attributedStringValue = Self.styled(answer)
         inputBadge.text = card.inputCaption
         answerBadge.text = card.answerCaption
