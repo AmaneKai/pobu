@@ -38,7 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .quit: NSApp.terminate(nil)
         case .reloadConfig: reloadConfig()
         case .refreshRates:
-            guard settings.currencyFetch else { return }
+            guard settings.currencyFetch else {
+                Log.write("refresh-rates ignored: currency is off")
+                return
+            }
             // An age limit of zero makes any saved rates too old.
             Task.detached { await RateStore.shared.refreshIfStale(everyHours: 0) }
         case .dump, .debugLog: break

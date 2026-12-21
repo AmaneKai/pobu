@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Writes to standard error, which the login item points at `~/Library/Logs/pobu.log`.
 /// Never pass typed text to it.
@@ -8,12 +9,17 @@ enum Log {
             .appendingPathComponent("Library/Logs/pobu.log")
     }
 
+    /// Rotating reopens `stderr`, so writers take turns.
+    private static let lock = OSAllocatedUnfairLock()
+
     static func write(_ message: String) {
-        // Only when we are writing to the file, so a terminal run keeps printing there.
-        if isStandardError(fileURL), rotate(fileURL) {
-            freopen(fileURL.path, "a", stderr)
+        lock.withLock {
+            // Only when we are writing to the file, so a terminal run keeps printing there.
+            if isStandardError(fileURL), rotate(fileURL) {
+                freopen(fileURL.path, "a", stderr)
+            }
+            fputs("pobu: \(message)\n", stderr)
         }
-        fputs("pobu: \(message)\n", stderr)
     }
 
     /// Moves a log over the limit to `pobu.log.1`, replacing the last one.

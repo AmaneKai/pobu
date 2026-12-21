@@ -24,6 +24,8 @@ final class HotKeyManager {
     private var handlerRef: EventHandlerRef?
     private var hotKeyRef: EventHotKeyRef?
     private var onPress: @MainActor () -> Void
+    /// The key that is registered now, so a failed change can put it back.
+    private var current: HotKey?
 
     init(onPress: @escaping @MainActor () -> Void) {
         self.onPress = onPress
@@ -48,8 +50,20 @@ final class HotKeyManager {
         }
     }
 
+    /// A key that fails to register leaves the previous one working.
     @discardableResult
     func register(_ hotKey: HotKey) -> OSStatus {
+        let previous = current
+        let status = install(hotKey)
+        if status == noErr {
+            current = hotKey
+        } else if let previous, previous != hotKey, install(previous) == noErr {
+            current = previous
+        }
+        return status
+    }
+
+    private func install(_ hotKey: HotKey) -> OSStatus {
         unregister()
 
         if Self.isSystemReserved(hotKey) {
@@ -99,6 +113,7 @@ final class HotKeyManager {
     }
 
     func unregister() {
+        current = nil
         if let hotKeyRef {
             UnregisterEventHotKey(hotKeyRef)
             self.hotKeyRef = nil

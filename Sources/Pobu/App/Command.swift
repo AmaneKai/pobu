@@ -32,10 +32,6 @@ enum Command: String, CaseIterable {
                     fputs("pobu: \(warning)\n", stderr)
                 }
             }
-            if self == .refreshRates && !Settings.load().settings.currencyFetch {
-                fputs("pobu: currency is off in the config\n", stderr)
-                return 1
-            }
             DistributedNotificationCenter.default().postNotificationName(
                 Self.notification, object: rawValue, userInfo: nil, deliverImmediately: true)
         }

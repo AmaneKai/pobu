@@ -46,22 +46,37 @@ final class RateStore: Sendable {
     func refreshIfStale(everyHours hours: Int = 24) async {
         let maxAge = TimeInterval(hours * 60 * 60)
         if let snapshot, now().timeIntervalSince(snapshot.fetchedAt) < maxAge { return }
-        guard let data = try? await fetch(),
-            let rows = try? JSONDecoder().decode([Row].self, from: data)
-        else { return }
+        let data: Data
+        do {
+            data = try await fetch()
+        } catch {
+            Log.write("exchange rates: fetch failed (\(error.localizedDescription))")
+            return
+        }
+        guard let rows = try? JSONDecoder().decode([Row].self, from: data) else {
+            Log.write("exchange rates: the reply was not in the expected shape")
+            return
+        }
 
         var rates: [String: Double] = [:]
         for row in rows where row.base == "EUR" && row.rate > 0 {
             rates[row.quote] = row.rate
         }
-        guard !rates.isEmpty else { return }
+        guard !rates.isEmpty else {
+            Log.write("exchange rates: the reply had no euro rates")
+            return
+        }
         rates["EUR"] = 1
 
         let fresh = Snapshot(fetchedAt: now(), rates: rates)
         stored.withLock { $0 = fresh }
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(fresh).write(to: fileURL, options: .atomic)
+        do {
+            try FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(fresh).write(to: fileURL, options: .atomic)
+        } catch {
+            Log.write("exchange rates: could not save (\(error.localizedDescription))")
+        }
     }
 
     /// Checks every hour, so a failed fetch is retried and a sleeping Mac catches up.
